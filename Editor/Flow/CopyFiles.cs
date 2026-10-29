@@ -1,0 +1,66 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using System.Threading;
+using ScriptableFlow.EditorUtils;
+
+namespace ScriptableFlow {
+	using ScriptableFlow.EditorUtils;
+	[CreateAssetMenu(fileName = "CopyFiles", menuName = "Scriptable Flow/Copy Files From Folder", order = 0)]
+	public class CopyFiles : ScriptableFlowBase {
+		[FolderPath]
+		public string SourceDir;
+		
+		[FolderPath]
+		public string DestDir = "Assets/StreamingAssets";
+		
+		public string Extension = "*";
+		public bool ForceOverwrite = true;
+		public bool Recursive = true;
+		public bool CleanUpBeforeCopy = false;
+		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
+			if (Directory.Exists(SourceDir)) {
+				try {
+					if (CleanUpBeforeCopy) {
+						CleanUpDir.DeleteFilesInDir(DestDir, Extension, Recursive);
+					}
+					CopyDirectory(SourceDir, DestDir, Recursive, Extension, ForceOverwrite);
+				}
+				catch (Exception e) {
+					return FlowResult.Fail(e.ToString());
+				}
+			} else {
+				return FlowResult.Fail("Source Dir Not Found!");
+			}
+			
+			return input;
+		}
+		
+		public static void CopyDirectory(string sourceDir, string destinationDir, bool recursive = true, string extension = "*", bool forceOverwrite = true) {
+			var dir = new DirectoryInfo(sourceDir);
+			if (!dir.Exists)
+				throw new DirectoryNotFoundException($"Source directory not found: {dir.FullName}");
+
+			DirectoryInfo[] dirs = dir.GetDirectories();
+			Directory.CreateDirectory(destinationDir);
+            
+			string searchPattern = FileUtils.NormalizeExtension(extension);
+			FileInfo[] filesToCopy = string.IsNullOrEmpty(extension) || extension == "*"
+				? dir.GetFiles()
+				: dir.GetFiles(searchPattern);
+
+			foreach (FileInfo file in filesToCopy) {
+				string targetFilePath = Path.Combine(destinationDir, file.Name);
+				FileUtils.CopyWithMeta(file.FullName, targetFilePath, forceOverwrite);
+			}
+
+			if (recursive) {
+				foreach (DirectoryInfo subDir in dirs) {
+					string newDestinationDir = Path.Combine(destinationDir, subDir.Name);
+					CopyDirectory(subDir.FullName, newDestinationDir, true, extension, forceOverwrite);
+				}
+			}
+		}
+	}
+}

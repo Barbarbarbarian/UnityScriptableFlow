@@ -1,0 +1,171 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using ScriptableFlow.EditorUtils;
+using UnityEditor;
+using UnityEngine;
+
+namespace ScriptableFlow {
+	using ScriptableFlow.EditorUtils;
+    /// <summary>
+    /// 编辑器自动化 Process 基类。ScriptableObject，支持链式调用 + 进度上报 + 取消。
+    /// <para>执行顺序：PreProcesses → ExecuteInternal → PostProcesses。
+    /// 任何环节返回 <see cref="FlowResult.Success"/> 为 false 时中断链式。
+    /// 用户点取消时，<see cref="CancellationToken"/> 触发。</para>
+    /// </summary>
+    public abstract class ScriptableFlowBase : ScriptableObject {
+        private static int _recursionDepth;
+        private const int MaxRecursionDepth = 32;
+
+        public string Name;
+        public List<ScriptableFlowBase> PreProcesses;
+        public List<ScriptableFlowBase> PostProcesses;
+
+        [SerializeField] private string _lastRunTime;
+        [SerializeField] private string _lastResult;
+
+        /// <summary>上次执行时间（只读），供 Inspector 展示。</summary>
+        public string LastRunTime => _lastRunTime;
+        /// <summary>上次执行结果（只读），供 Inspector 展示。</summary>
+        public string LastResult => _lastResult;
+
+        private void Awake() {
+            if (string.IsNullOrEmpty(Name)) {
+                Name = GetType().ToString();
+            }
+        }
+
+        /// <summary>
+        /// 执行本 Process 及其 Pre/Post 链。
+		/// </summary>
+			public FlowResult Execute(FlowResult input = null, IProgress<float> progress = null) {
+	            if (++_recursionDepth > MaxRecursionDepth) {
+	                _recursionDepth = 0;
+	                Debug.LogError($"[{Name}] 递归深度超限（{MaxRecursionDepth}），检测到可能的流程循环，已中止。");
+	                SaveLastResult(FlowResult.Fail("流程循环（递归深度超限）"));
+	                return FlowResult.Fail("流程循环（递归深度超限）");
+	            }
+
+	            var result = input ?? FlowResult.Ok();
+            if (!result.Success) {
+                Debug.LogWarning($"[{Name}] 上游返回失败，跳过。原因：{result.ErrorMessage}");
+                SaveLastResult(result);
+                return result;
+            }
+
+            var cts = new CancellationTokenSource();
+            var progressReporter = progress ?? new EditorProgressReporter(Name, cts);
+            FlowResult finalResult = null;
+            try {
+                // ── PreProcesses ──
+                if (PreProcesses != null) {
+                    for (int i = 0; i < PreProcesses.Count; i++) {
+                        var pre = PreProcesses[i];
+                        if (pre == null) continue;
+                        result = pre.Execute(result, progressReporter);
+                        if (!result.Success) {
+                            Debug.LogError($"[{Name}] PreProcess '{pre.Name}' 失败：{result.ErrorMessage}");
+                            SaveLastResult(result);
+                            return result;
+                        }
+                    }
+                }
+
+                cts.Token.ThrowIfCancellationRequested();
+
+                // ── 主处理 ──
+                result = ExecuteInternal(result, progressReporter, cts.Token);
+                if (!result.Success) {
+                    Debug.LogError($"[{Name}] 执行失败：{result.ErrorMessage}");
+                    SaveLastResult(result);
+                    return result;
+                }
+
+                // ── PostProcesses ──
+                if (PostProcesses != null) {
+                    for (int i = 0; i < PostProcesses.Count; i++) {
+                        var post = PostProcesses[i];
+                        if (post == null) continue;
+                        result = post.Execute(result, progressReporter);
+                        if (!result.Success) {
+                            Debug.LogError($"[{Name}] PostProcess '{post.Name}' 失败：{result.ErrorMessage}");
+                            SaveLastResult(result);
+                            return result;
+                        }
+                    }
+                }
+
+                SaveLastResult(result);
+
+                return result;
+            }
+            catch (OperationCanceledException) {
+                Debug.LogWarning($"[{Name}] 用户取消了操作。");
+                SaveLastResult(FlowResult.Fail("已取消"));
+                return FlowResult.Fail("已取消");
+            }
+            catch (Exception e) {
+                Debug.LogError($"[{Name}] 异常：{e.Message}\n{e.StackTrace}");
+                SaveLastResult(FlowResult.Fail(e.Message));
+                return FlowResult.Fail(e.Message);
+            }
+            finally {
+                (progressReporter as IDisposable)?.Dispose();
+                cts.Dispose();
+                _recursionDepth--;
+                if (_recursionDepth == 0) {
+                    EditorTaskbar.Flash();
+                }
+            }
+        }
+
+        /// <summary>子类实现具体的处理逻辑。</summary>
+        protected abstract FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct);
+
+        /// <summary>
+        /// 本 Process 的主要产物文件路径（绝对或项目相对），供 Inspector 的"打开生成文件"按钮使用。
+        /// 返回 null / 空表示本 Process 没有单一产物（如拷贝、清理类），Inspector 不显示按钮。
+        /// 默认实现返回 null。
+        /// </summary>
+        public virtual string GetGeneratedFilePath() {
+            return null;
+        }
+
+        /// <summary>
+        /// 用 <see cref="EditorUtility.DisplayCancelableProgressBar"/> 实现的进度上报器。
+        /// Report 时显示进度条；用户点 Cancel 时 <see cref="Token"/> 触发取消。
+        /// </summary>
+        private void SaveLastResult(FlowResult result) {
+            _lastRunTime = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            _lastResult = result.Success ? "成功" : $"失败：{result.ErrorMessage}";
+            UnityEditor.EditorUtility.SetDirty(this);
+        }
+
+        private class EditorProgressReporter : IProgress<float>, IDisposable {
+            private readonly string _title;
+            private readonly CancellationTokenSource _cts;
+            private bool _done;
+
+            public EditorProgressReporter(string title, CancellationTokenSource cts) {
+                _title = title;
+                _cts = cts;
+            }
+
+            public void Report(float value) {
+                if (_done) return;
+                if (EditorUtility.DisplayCancelableProgressBar(_title, $"{(value * 100):F0}%", value)) {
+                    _cts.Cancel();
+                }
+                if (value >= 1f) {
+                    EditorUtility.ClearProgressBar();
+                    _done = true;
+                }
+            }
+
+            public void Dispose() {
+                if (!_done) EditorUtility.ClearProgressBar();
+                _done = true;
+            }
+        }
+    }
+}
