@@ -1,53 +1,67 @@
-﻿using System.Collections.Generic;
-
+﻿using System;
+using System.Threading;
+using ScriptableFlow.EditorUtils;
 using UnityEditor;
 using UnityEngine;
-using System.Threading;
-using System;
-using ScriptableFlow.EditorUtils;
 
 namespace ScriptableFlow {
-	using ScriptableFlow.EditorUtils;
-	[CreateAssetMenu(fileName = "CreateDiffPackage", menuName = "Scriptable Flow/Create Diff Package", order = 0)]
+	[CreateAssetMenu(fileName = "CreateDiffPackage", menuName = "Scriptable Flow/Create Diff Package")]
 	public class CreateDiffPacket : ScriptableFlowBase {
 		[EditorUtils.FilePath]
 		public string ScriptPath;
-		
+
 		[FolderPath]
 		public string OldDir;
-		
+
 		[FolderPath]
 		public string NewDir;
-		
-		[FilePath]
+
+		[EditorUtils.FilePath]
 		public string OutputZipPath;
-		
+
 		public bool ReceiveArgsFromUpstream = true;
 
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
 			if (ReceiveArgsFromUpstream) {
-				NewDir = input.Data["BuildPath"];
+				if (!input.Data.TryGetValue(FlowResultKeys.BuildPath, out var buildPath) || string.IsNullOrEmpty(buildPath)) {
+					return FlowResult.Fail("上游未提供 'BuildPath'，本步骤需要先执行 BuildScript");
+				}
+				NewDir = buildPath;
 			}
-			
+
+			if (string.IsNullOrEmpty(NewDir)) {
+				return FlowResult.Fail("NewDir 为空：请设置 NewDir 或启用 ReceiveArgsFromUpstream");
+			}
+
 			if (string.IsNullOrEmpty(OldDir)) {
+				// 没有基线：本次构建作为下次差分的基准，必须持久化，否则 OldDir 永远为空、差分永不激活
 				OldDir = NewDir;
-				Debug.Log($"没有旧包，不执行打差分包操作。");
+				Debug.Log("没有旧包，不执行打差分包操作，本次构建已记录为差分基线。");
+				SaveBaseline();
 				return input;
 			}
-			var cmd = $"{ScriptPath} -OldPath {OldDir} -NewPath {NewDir} -OutputZipPath {OutputZipPath}";
+
+			var cmd = $"{Quote(ScriptPath)} -OldPath {Quote(OldDir)} -NewPath {Quote(NewDir)} -OutputZipPath {Quote(OutputZipPath)}";
 			var psArgs = $"-Command \"{cmd}\"";
-			var process = System.Diagnostics.Process.Start("powershell.exe",psArgs);
+			var process = System.Diagnostics.Process.Start("powershell.exe", psArgs);
 			process.WaitForExit();
 			if (process.ExitCode != 0) {
-				return FlowResult.Fail(process.ExitCode.ToString());
-			} else {
-				OldDir = NewDir;
-				EditorUtility.SetDirty(this);
-				AssetDatabase.SaveAssets();
-				AssetDatabase.Refresh();
+				return FlowResult.Fail($"差分脚本退出码：{process.ExitCode}");
 			}
+
+			OldDir = NewDir;
+			SaveBaseline();
 			Debug.Log($"[{Name}] 差分包已创建");
 			return input;
 		}
+
+		private void SaveBaseline() {
+			EditorUtility.SetDirty(this);
+			AssetDatabase.SaveAssets();
+			AssetDatabase.Refresh();
+		}
+
+		/// <summary>路径加引号防止含空格时被 shell 拆参；NTFS 文件名不含双引号，无需转义。</summary>
+		private static string Quote(string path) => $"\"{path}\"";
 	}
 }

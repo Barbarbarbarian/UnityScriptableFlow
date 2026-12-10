@@ -1,26 +1,22 @@
 ﻿using System;
-using System.Collections.Generic;
-
-using UnityEngine;
 using System.Threading;
 using ScriptableFlow.EditorUtils;
+using UnityEngine;
 
 namespace ScriptableFlow {
-	using ScriptableFlow.EditorUtils;
 	[CreateAssetMenu(fileName = "CopyToBuildDir", menuName = "Scriptable Flow/Copy To Build Dir", order = 0)]
 	public class CopyToBuild : ScriptableFlowBase {
 		[FolderPath]
 		public string SourceDir;
+
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
-			if (!input.Data.ContainsKey("BuildPath")) {
+			if (!input.Data.TryGetValue(FlowResultKeys.BuildPath, out var buildPath) || string.IsNullOrEmpty(buildPath)) {
 				return FlowResult.Fail("No Build Path in Args");
-				return input;
 			}
 
 			try {
-				CopyFiles.CopyDirectory(SourceDir, input.Data["BuildPath"]);
+				CopyFiles.CopyDirectory(SourceDir, buildPath);
 			}
-			
 			catch (Exception e) {
 				return FlowResult.Fail(e.ToString());
 			}

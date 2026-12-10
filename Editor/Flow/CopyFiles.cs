@@ -1,24 +1,24 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using UnityEngine;
 using System.Threading;
 using ScriptableFlow.EditorUtils;
+using UnityEditor;
+using UnityEngine;
 
 namespace ScriptableFlow {
-	using ScriptableFlow.EditorUtils;
 	[CreateAssetMenu(fileName = "CopyFiles", menuName = "Scriptable Flow/Copy Files From Folder", order = 0)]
 	public class CopyFiles : ScriptableFlowBase {
 		[FolderPath]
 		public string SourceDir;
-		
+
 		[FolderPath]
 		public string DestDir = "Assets/StreamingAssets";
-		
+
 		public string Extension = "*";
 		public bool ForceOverwrite = true;
 		public bool Recursive = true;
 		public bool CleanUpBeforeCopy = false;
+
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
 			if (Directory.Exists(SourceDir)) {
 				try {
@@ -33,10 +33,15 @@ namespace ScriptableFlow {
 			} else {
 				return FlowResult.Fail("Source Dir Not Found!");
 			}
-			
+
+			// 目标在 Unity 管理目录（Assets/Packages）下时刷新资产数据库，单步执行后无需手动触发
+			if (FileUtils.IsUnityManagedPath(DestDir)) {
+				AssetDatabase.Refresh();
+			}
+
 			return input;
 		}
-		
+
 		public static void CopyDirectory(string sourceDir, string destinationDir, bool recursive = true, string extension = "*", bool forceOverwrite = true) {
 			var dir = new DirectoryInfo(sourceDir);
 			if (!dir.Exists)
@@ -44,7 +49,7 @@ namespace ScriptableFlow {
 
 			DirectoryInfo[] dirs = dir.GetDirectories();
 			Directory.CreateDirectory(destinationDir);
-            
+
 			string searchPattern = FileUtils.NormalizeExtension(extension);
 			FileInfo[] filesToCopy = string.IsNullOrEmpty(extension) || extension == "*"
 				? dir.GetFiles()

@@ -1,19 +1,13 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Text;
-using Newtonsoft.Json;
+using System.Threading;
+using ScriptableFlow.EditorUtils;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
-using Debug = UnityEngine.Debug;
-using System.Threading;
-using ScriptableFlow.EditorUtils;
 
 namespace ScriptableFlow {
-	using ScriptableFlow.EditorUtils;
-
 	[CreateAssetMenu(fileName = "BuildScript", menuName = "Scriptable Flow/Custom Build Script", order = 0)]
 	public class BuildScript : ScriptableFlowBase {
 		[FolderPath] public string BuildResultPath;
@@ -23,7 +17,7 @@ namespace ScriptableFlow {
 			OpenBuildFolder();
 		}
 
-		[FilePath] public string[] Scenes;
+		public string[] Scenes;
 
 		public bool IsDevelopmentBuild = true;
 		public bool WaitForDebugger = false;
@@ -33,6 +27,14 @@ namespace ScriptableFlow {
 
 		public int BuildNum = 0;
 		public bool AppendBuildNumber = true;
+
+		/// <summary>BuildInfo.txt 的内容，用 JsonUtility 序列化以避免外部 JSON 库依赖。</summary>
+		[Serializable]
+		private class BuildInfo {
+			public string Info;
+			public int BuildNumber;
+			public string BuildDate;
+		}
 
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress,
 			CancellationToken ct) {
@@ -48,78 +50,89 @@ namespace ScriptableFlow {
 			}
 
 			if (WaitForDebugger) {
-				buildPlayerOptions.options |= BuildOptions.ConnectToHost;
+				// 等待调试器附加：player 启动后挂起等待连接（需配合 Development/AllowDebugging）
+				buildPlayerOptions.options |= BuildOptions.Development;
+				buildPlayerOptions.options |= BuildOptions.AllowDebugging;
+				buildPlayerOptions.options |= BuildOptions.WaitForPlayerConnection;
 			}
 
 			string buildType = IsDevelopmentBuild ? "Debug" : "Release";
 			string additionalInfo = string.IsNullOrEmpty(AdditionalInfo) ? "" : $"_{AdditionalInfo}";
 			string originalProductName = PlayerSettings.productName;
-			if (!string.IsNullOrEmpty(_overrideProductName)) {
-				PlayerSettings.productName = _overrideProductName;
+			string effectiveProductName = originalProductName;
+			string folderName = null;
+			string finalBuildPath = null;
+			BuildReport report = null;
+			try {
+				if (!string.IsNullOrEmpty(_overrideProductName)) {
+					PlayerSettings.productName = _overrideProductName;
+				}
+				effectiveProductName = PlayerSettings.productName;
+
+				string executableName;
+				if (TargetPlatform == BuildTarget.StandaloneWindows64 || TargetPlatform == BuildTarget.StandaloneWindows) {
+					executableName = $"{effectiveProductName}.exe";
+				}
+				else if (TargetPlatform is BuildTarget.Android) {
+					executableName = $"{effectiveProductName}.apk";
+				}
+				else {
+					executableName = effectiveProductName;
+				}
+
+				folderName = AppendBuildNumber
+					? $"{effectiveProductName}{additionalInfo}_{buildType}_{TargetPlatform.ToString()}_Build{BuildNum}"
+					: $"{effectiveProductName}{additionalInfo}_{buildType}_{TargetPlatform.ToString()}";
+				finalBuildPath = Path.Combine(
+					BuildResultPath,
+					folderName,
+					executableName
+				);
+				buildPlayerOptions.locationPathName = finalBuildPath;
+
+				report = BuildPipeline.BuildPlayer(buildPlayerOptions);
+			}
+			finally {
+				// 成功、失败、异常一律恢复，避免 _overrideProductName 泄漏进 PlayerSettings
+				PlayerSettings.productName = originalProductName;
 			}
 
-			string executableName;
-			if (TargetPlatform == BuildTarget.StandaloneWindows64 || TargetPlatform == BuildTarget.StandaloneWindows) {
-				executableName = $"{PlayerSettings.productName}.exe";
-			}
-			else if (TargetPlatform is BuildTarget.Android) {
-				executableName = $"{PlayerSettings.productName}.apk";
-			}
-			else {
-				executableName = PlayerSettings.productName;
-			}
-
-			var folderName = AppendBuildNumber
-				? $"{PlayerSettings.productName}{additionalInfo}_{buildType}_{TargetPlatform.ToString()}_Build{BuildNum}"
-				: $"{PlayerSettings.productName}{additionalInfo}_{buildType}_{TargetPlatform.ToString()}";
-			var finalBuildPath = Path.Combine(
-				BuildResultPath,
-				folderName,
-				executableName
-			);
-			buildPlayerOptions.locationPathName = finalBuildPath;
-
-			BuildReport report = BuildPipeline.BuildPlayer(buildPlayerOptions);
 			BuildSummary summary = report.summary;
 
-			if (summary.result == BuildResult.Succeeded) {
-				var buildPath = Path.GetDirectoryName(finalBuildPath);
-				input.Data["BuildPath"] = buildPath;
-				input.Data["DoNotShipDir"] = Path.Combine(buildPath,
-					$"{PlayerSettings.productName}_BurstDebugInformation_DoNotShip");
-				input.Data["Type"] = IsDevelopmentBuild ? "Debug" : "Release";
-				input.Data["Platform"] = TargetPlatform.ToString();
-				input.Data["AdditionalInfo"] = AdditionalInfo;
-				input.Data["BuildNum"] = BuildNum.ToString();
-
-				var reportFilePath = Path.Combine(
-						BuildResultPath,
-						folderName,
-						"BuildInfo.txt"
-					);
-
-				var reportContent = JsonConvert.SerializeObject(new {
-						Info = additionalInfo,
-						BuildNumber = BuildNum,
-						BuildDate = DateTime.Now.ToString("yyyy-MM-dd_hh-mm")
-					});
-					System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportFilePath));
-					File.WriteAllText(reportFilePath, reportContent);
-				BuildNum++;
-				Debug.Log("Build succeeded: " + summary.totalSize + " bytes");
+			// Cancelled / Unknown 与 Failed 同样视为失败：否则下游拿不到 BuildPath 才报错
+			if (summary.result != BuildResult.Succeeded) {
+				Debug.LogError($"Build failed: {summary.result}");
+				return FlowResult.Fail($"Build failed: {summary.result}");
 			}
 
-			if (summary.result == BuildResult.Failed) {
-				Debug.Log("Build failed");
-				return FlowResult.Fail("Build failed");
-			}
+			var buildPath = Path.GetDirectoryName(finalBuildPath);
+			input.Data[FlowResultKeys.BuildPath] = buildPath;
+			input.Data[FlowResultKeys.DoNotShipDir] = Path.Combine(buildPath,
+				$"{effectiveProductName}_BurstDebugInformation_DoNotShip");
+			input.Data[FlowResultKeys.BuildType] = buildType;
+			input.Data[FlowResultKeys.Platform] = TargetPlatform.ToString();
+			input.Data[FlowResultKeys.AdditionalInfo] = AdditionalInfo;
+			input.Data[FlowResultKeys.BuildNum] = BuildNum.ToString();
 
-			// Restore Previous:
-			PlayerSettings.productName = originalProductName;
+			var reportFilePath = Path.Combine(
+					BuildResultPath,
+					folderName,
+					"BuildInfo.txt"
+				);
+
+			var reportContent = JsonUtility.ToJson(new BuildInfo {
+				Info = additionalInfo,
+				BuildNumber = BuildNum,
+				BuildDate = DateTime.Now.ToString("yyyy-MM-dd_HH-mm")
+			});
+			Directory.CreateDirectory(Path.GetDirectoryName(reportFilePath));
+			File.WriteAllText(reportFilePath, reportContent);
+			BuildNum++;
+			Debug.Log("Build succeeded: " + summary.totalSize + " bytes");
 
 			StringBuilder resReport = new StringBuilder(1024);
 			foreach (var info in input.Data) {
-				resReport.Append($"{info.Key} : {info.Value}");
+				resReport.AppendLine($"{info.Key} : {info.Value}");
 			}
 
 			Debug.Log(resReport.ToString());
@@ -132,13 +145,7 @@ namespace ScriptableFlow {
 
 		private void OpenBuildFolder() {
 			if (Directory.Exists(BuildResultPath)) {
-				// ProcessStartInfo startInfo = new ProcessStartInfo
-				// {
-				// 	Arguments = BuildResultPath,
-				// 	FileName = "explorer.exe"
-				// };
-
-				Process.Start(BuildResultPath);
+				System.Diagnostics.Process.Start(BuildResultPath);
 			}
 			else {
 				Debug.LogError(string.Format("{0} Directory does not exist!", BuildResultPath));

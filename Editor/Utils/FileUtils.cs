@@ -28,7 +28,11 @@ namespace ScriptableFlow.EditorUtils {
         /// </summary>
         public static bool IsUnityManagedPath(string path) {
             if (string.IsNullOrEmpty(path)) return false;
-            var full = Path.GetFullPath(path);
+            // 相对路径按项目根解析而不是进程 CWD，编辑器从其他工作目录启动时结果才稳定
+            string absolute = Path.IsPathRooted(path)
+                ? path
+                : Path.Combine(PathUtils.ProjectRoot, path);
+            var full = Path.GetFullPath(absolute);
             var assets = Path.GetFullPath(Application.dataPath);          // .../Assets
             var packages = Path.GetFullPath(Path.Combine(                 // .../Packages
                 Application.dataPath.Substring(0, Application.dataPath.Length - "/Assets".Length), "Packages"));

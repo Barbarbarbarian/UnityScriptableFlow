@@ -1,12 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-
-using UnityEngine;
-using UnityEditor;
 using System.Threading;
 using ScriptableFlow.EditorUtils;
+using UnityEditor;
+using UnityEngine;
 
 namespace ScriptableFlow {
 	/// <summary>
@@ -15,7 +14,8 @@ namespace ScriptableFlow {
 	[CreateAssetMenu(fileName = "DeleteDebugSymbols", menuName = "Scriptable Flow/Delete Debug Symbols", order = 1)]
 	public class DeleteDebugSymbols : ScriptableFlowBase {
 		/// <summary>
-		/// 调试符号文件夹匹配规则
+		/// 调试符号文件夹匹配规则。不含 / 的模式匹配任意层级的目录名；
+		/// 含 / 的模式（如 *_Data/il2cpp_data）对构建目录下的相对路径整体匹配（类 gitignore）。
 		/// </summary>
 		public List<DirectoryPattern> DebugSymbolPatterns = new List<DirectoryPattern> {
 			new DirectoryPattern {
@@ -38,19 +38,18 @@ namespace ScriptableFlow {
 		public bool VerboseLogging = true;
 
 		/// <summary>
-		/// 是否在删除前进行确认
+		/// 是否在删除前逐目录确认。默认关闭：流水线定位是无人值守编排，模态框会卡住自动化。
 		/// </summary>
-		public bool RequireConfirmation = true;
+		public bool RequireConfirmation = false;
 
-			protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
-				if (!input.Data.ContainsKey("BuildPath")) {
-					return FlowResult.Fail("构建路径参数 'BuildPath' 未找到");
-				}
+		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
+			if (!input.Data.TryGetValue(FlowResultKeys.BuildPath, out string buildPath) || string.IsNullOrEmpty(buildPath)) {
+				return FlowResult.Fail("构建路径参数 'BuildPath' 未找到");
+			}
 
-				string buildPath = input.Data["BuildPath"];
-				if (!Directory.Exists(buildPath)) {
-					return FlowResult.Fail($"构建路径不存在: {buildPath}");
-				}
+			if (!Directory.Exists(buildPath)) {
+				return FlowResult.Fail($"构建路径不存在: {buildPath}");
+			}
 
 			try {
 				int deletedCount = 0;
@@ -70,7 +69,7 @@ namespace ScriptableFlow {
 								Debug.Log($"发现调试符号文件夹: {dir}");
 							}
 
-							// 可选的确认步骤（在实际构建流程中通常不需要）
+							// 可选的确认步骤（无人值守流水线中应保持关闭）
 							if (RequireConfirmation && !EditorUtility.DisplayDialog(
 								"确认删除",
 								$"确定要删除调试符号文件夹吗？\n\n路径: {dir}\n描述: {pattern.Description}",
@@ -94,10 +93,10 @@ namespace ScriptableFlow {
 				}
 
 				// 返回执行结果
-				input.Data["deletedCount"] = deletedCount.ToString();
+				input.Data[FlowResultKeys.DeletedCount] = deletedCount.ToString();
 
 				if (deletedDirectories.Count > 0) {
-					input.Data["deletedDirectories"] = string.Join(";", deletedDirectories);
+					input.Data[FlowResultKeys.DeletedDirectories] = string.Join(";", deletedDirectories);
 					Debug.Log($"调试符号清理完成。共删除 {deletedCount} 个文件夹:");
 					foreach (var dir in deletedDirectories) {
 						Debug.Log($"  - {dir}");
@@ -109,12 +108,13 @@ namespace ScriptableFlow {
 				return input;
 			}
 			catch (Exception ex) {
-				return CreateFailureResult($"清理调试符号时发生异常: {ex.Message}");
+				return FlowResult.Fail($"清理调试符号时发生异常: {ex.Message}");
 			}
 		}
 
 		/// <summary>
-		/// 查找匹配指定模式的目录
+		/// 查找匹配指定模式的目录。
+		/// 模式不含 / 时匹配任意层级的目录名；含 / 时对 rootPath 下的相对路径整体匹配。
 		/// </summary>
 		/// <param name="rootPath">根路径</param>
 		/// <param name="pattern">匹配模式（支持通配符）</param>
@@ -130,12 +130,18 @@ namespace ScriptableFlow {
 
 				var regex = new System.Text.RegularExpressions.Regex(regexPattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
+				// 无分隔符的模式按目录名匹配；含分隔符的按相对路径匹配
+				bool nameOnly = pattern.IndexOf('/') < 0 && pattern.IndexOf('\\') < 0;
+
 				// 递归搜索所有目录
 				var allDirectories = Directory.GetDirectories(rootPath, "*", SearchOption.AllDirectories);
+				string root = rootPath.TrimEnd('\\', '/');
 
 				foreach (var dir in allDirectories) {
-					string dirName = Path.GetFileName(dir);
-					if (regex.IsMatch(dirName)) {
+					// 统一成 / 分隔的相对路径，与用户配置的模式风格一致
+					string relative = dir.Substring(root.Length).TrimStart('\\', '/').Replace('\\', '/');
+					string candidate = nameOnly ? Path.GetFileName(relative) : relative;
+					if (regex.IsMatch(candidate)) {
 						matchingDirs.Add(dir);
 					}
 				}
@@ -148,21 +154,14 @@ namespace ScriptableFlow {
 		}
 
 		/// <summary>
-		/// 创建失败结果
-		/// </summary>
-		private FlowResult CreateFailureResult(string errorMessage) {
-			return FlowResult.Fail(errorMessage);
-		}
-
-		/// <summary>
 		/// 目录匹配模式配置
 		/// </summary>
 		[System.Serializable]
 		public class DirectoryPattern {
 			/// <summary>
-			/// 目录名匹配模式（支持通配符 * 和 ?）
+			/// 目录名或相对路径匹配模式（支持通配符 * 和 ?）
 			/// </summary>
-			[Tooltip("目录名匹配模式，支持通配符 * 和 ?")]
+			[Tooltip("目录名或相对路径匹配模式，支持通配符 * 和 ?；含 / 时按相对路径整体匹配")]
 			public string Pattern;
 
 			/// <summary>
@@ -187,10 +186,6 @@ namespace ScriptableFlow {
 					Description = "IL2CPP 元数据文件夹"
 				},
 				new DirectoryPattern {
-					Pattern = "*_Data/Resources",
-					Description = "Unity 资源文件夹（调试版本）"
-				},
-				new DirectoryPattern {
 					Pattern = "Logs",
 					Description = "日志文件夹"
 				}
@@ -211,7 +206,7 @@ namespace ScriptableFlow {
 		[ContextMenu("清空所有模式")]
 		private void ClearPatterns() {
 			DebugSymbolPatterns.Clear();
-			Debug.Log("已清空所有调试符号模式");
+			Debug.Log("已清空所有模式");
 		}
 	}
 }

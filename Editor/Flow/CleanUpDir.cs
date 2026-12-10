@@ -1,28 +1,31 @@
 using System;
 using System.IO;
-using UnityEngine;
 using System.Threading;
 using ScriptableFlow.EditorUtils;
+using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace ScriptableFlow {
-	using ScriptableFlow.EditorUtils;
 	[CreateAssetMenu(fileName = "CleanUpFolder", menuName = "Scriptable Flow/Clean Up Folder")]
-	public class CleanUpDir : ScriptableFlowBase{
+	public class CleanUpDir : ScriptableFlowBase {
+		// 曾名 Directory（与 System.IO.Directory 同名易冲突），改名后旧资产数据靠 FormerlySerializedAs 迁移
+		[FormerlySerializedAs("Directory")]
 		[FolderPath]
-		public string Directory;
+		public string TargetDir;
+
 		public string Extension = "*";
 		public bool Recursive = false;
+
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
 			try {
-				DeleteFilesInDir(Directory, Extension, Recursive);
+				DeleteFilesInDir(TargetDir, Extension, Recursive);
 				return input;
 			}
 			catch (Exception e) {
-				Debug.LogError(e.ToString());
-				throw;
+				return FlowResult.Fail(e.ToString());
 			}
 		}
-		
+
 		public static void DeleteFilesInDir(string dir, string extension = "*", bool recursive = false) {
 			var dirInfo = new DirectoryInfo(dir);
 			if (!dirInfo.Exists)

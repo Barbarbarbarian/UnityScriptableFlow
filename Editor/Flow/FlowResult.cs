@@ -28,4 +28,29 @@ namespace ScriptableFlow {
         /// <summary>创建失败结果。</summary>
         public static FlowResult Fail(string error = null) => new FlowResult(false, error ?? "Unknown error");
     }
+
+    /// <summary>
+    /// 跨步骤共享的 Data 键集中定义，防止各步骤内拼写漂移。
+    /// 值沿用历史字符串，保持既有资产与外部脚本兼容。
+    /// </summary>
+    public static class FlowResultKeys {
+        /// <summary>构建输出目录（BuildScript 写入）。</summary>
+        public const string BuildPath = "BuildPath";
+        /// <summary>Burst 调试符号目录（BuildScript 写入）。</summary>
+        public const string DoNotShipDir = "DoNotShipDir";
+        /// <summary>Debug / Release（BuildScript 写入）。</summary>
+        public const string BuildType = "Type";
+        /// <summary>目标平台名（BuildScript 写入）。</summary>
+        public const string Platform = "Platform";
+        /// <summary>附加信息（BuildScript 写入）。</summary>
+        public const string AdditionalInfo = "AdditionalInfo";
+        /// <summary>构建号（BuildScript 写入）。</summary>
+        public const string BuildNum = "BuildNum";
+        /// <summary>压缩包路径（CompressAndCopy 写入）。</summary>
+        public const string ZipPath = "ZipPath";
+        /// <summary>已删除的调试符号目录数（DeleteDebugSymbols 写入）。</summary>
+        public const string DeletedCount = "DeletedCount";
+        /// <summary>已删除的调试符号目录列表，分号分隔（DeleteDebugSymbols 写入）。</summary>
+        public const string DeletedDirectories = "DeletedDirectories";
+    }
 }

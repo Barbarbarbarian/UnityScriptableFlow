@@ -6,7 +6,6 @@ using UnityEditor;
 using UnityEngine;
 
 namespace ScriptableFlow {
-	using ScriptableFlow.EditorUtils;
     /// <summary>
     /// 编辑器自动化 Process 基类。ScriptableObject，支持链式调用 + 进度上报 + 取消。
     /// <para>执行顺序：PreProcesses → ExecuteInternal → PostProcesses。
@@ -37,26 +36,27 @@ namespace ScriptableFlow {
 
         /// <summary>
         /// 执行本 Process 及其 Pre/Post 链。
-		/// </summary>
-			public FlowResult Execute(FlowResult input = null, IProgress<float> progress = null) {
-	            if (++_recursionDepth > MaxRecursionDepth) {
-	                _recursionDepth = 0;
-	                Debug.LogError($"[{Name}] 递归深度超限（{MaxRecursionDepth}），检测到可能的流程循环，已中止。");
-	                SaveLastResult(FlowResult.Fail("流程循环（递归深度超限）"));
-	                return FlowResult.Fail("流程循环（递归深度超限）");
-	            }
-
-	            var result = input ?? FlowResult.Ok();
-            if (!result.Success) {
-                Debug.LogWarning($"[{Name}] 上游返回失败，跳过。原因：{result.ErrorMessage}");
-                SaveLastResult(result);
-                return result;
+        /// </summary>
+        public FlowResult Execute(FlowResult input = null, IProgress<float> progress = null) {
+            if (++_recursionDepth > MaxRecursionDepth) {
+                // 配对递减，保持计数器平衡；祖先帧的 finally 会继续减回 0
+                _recursionDepth--;
+                Debug.LogError($"[{Name}] 递归深度超限（{MaxRecursionDepth}），检测到可能的流程循环，已中止。");
+                var overflow = FlowResult.Fail("流程循环（递归深度超限）");
+                SaveLastResult(overflow);
+                return overflow;
             }
 
             var cts = new CancellationTokenSource();
             var progressReporter = progress ?? new EditorProgressReporter(Name, cts);
-            FlowResult finalResult = null;
             try {
+                var result = input ?? FlowResult.Ok();
+                if (!result.Success) {
+                    Debug.LogWarning($"[{Name}] 上游返回失败，跳过。原因：{result.ErrorMessage}");
+                    SaveLastResult(result);
+                    return result;
+                }
+
                 // ── PreProcesses ──
                 if (PreProcesses != null) {
                     for (int i = 0; i < PreProcesses.Count; i++) {
@@ -112,6 +112,8 @@ namespace ScriptableFlow {
             finally {
                 (progressReporter as IDisposable)?.Dispose();
                 cts.Dispose();
+                // 每一帧 Execute 必须配对递减（含上方所有提前 return）：
+                // 否则计数器漂移会误报"流程循环"，且 Flash 的归零判断永久失效。
                 _recursionDepth--;
                 if (_recursionDepth == 0) {
                     EditorTaskbar.Flash();
@@ -131,16 +133,16 @@ namespace ScriptableFlow {
             return null;
         }
 
-        /// <summary>
-        /// 用 <see cref="EditorUtility.DisplayCancelableProgressBar"/> 实现的进度上报器。
-        /// Report 时显示进度条；用户点 Cancel 时 <see cref="Token"/> 触发取消。
-        /// </summary>
         private void SaveLastResult(FlowResult result) {
             _lastRunTime = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             _lastResult = result.Success ? "成功" : $"失败：{result.ErrorMessage}";
             UnityEditor.EditorUtility.SetDirty(this);
         }
 
+        /// <summary>
+        /// 用 <see cref="EditorUtility.DisplayCancelableProgressBar"/> 实现的进度上报器。
+        /// Report 时显示进度条；用户点 Cancel 时触发取消。
+        /// </summary>
         private class EditorProgressReporter : IProgress<float>, IDisposable {
             private readonly string _title;
             private readonly CancellationTokenSource _cts;
