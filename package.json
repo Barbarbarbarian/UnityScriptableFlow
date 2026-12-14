@@ -4,6 +4,7 @@
   "displayName": "ScriptableFlow",
   "description": "基于 ScriptableObject 的编辑器编排流水线：打包前复制文件到 StreamingAssets、打包后压缩上传等步骤资产化编排（shell 执行仅为其中一环）",
   "unity": "2021.3",
+  "license": "MIT",
   "author": {
     "name": "cyberMaestro",
     "email": "no-reply@example.com"
