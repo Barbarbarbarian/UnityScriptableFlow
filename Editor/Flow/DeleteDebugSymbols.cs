@@ -15,7 +15,8 @@ namespace ScriptableFlow {
 	public class DeleteDebugSymbols : ScriptableFlowBase {
 		/// <summary>
 		/// 调试符号文件夹匹配规则。不含 / 的模式匹配任意层级的目录名；
-		/// 含 / 的模式（如 *_Data/il2cpp_data）对构建目录下的相对路径整体匹配（类 gitignore）。
+		/// 含 / 的模式（如 Foo_Data/il2cpp_data）对构建目录下的相对路径整体匹配（类 gitignore）。
+		/// ⚠ 勿添加 il2cpp_data 类模式：其中的 global-metadata.dat 是运行时必需文件，删除会导致玩家启动即崩。
 		/// </summary>
 		public List<DirectoryPattern> DebugSymbolPatterns = new List<DirectoryPattern> {
 			new DirectoryPattern {
@@ -23,12 +24,12 @@ namespace ScriptableFlow {
 				Description = "Unity IL2CPP 调试符号备份文件夹"
 			},
 			new DirectoryPattern {
-				Pattern = "*_Data/il2cpp_data",
-				Description = "IL2CPP 调试数据文件夹"
+				Pattern = "*_BurstDebugInformation_DoNotShip",
+				Description = "Burst 调试符号文件夹"
 			},
 			new DirectoryPattern {
 				Pattern = "Symbols",
-				Description = "符号文件夹"
+				Description = "符号文件夹（IL2CPP GameAssembly 的 PDB）"
 			}
 		};
 
@@ -182,8 +183,8 @@ namespace ScriptableFlow {
 					Description = "Unity IL2CPP 调试符号备份文件夹"
 				},
 				new DirectoryPattern {
-					Pattern = "*_Data/il2cpp_data/Metadata",
-					Description = "IL2CPP 元数据文件夹"
+					Pattern = "*_BurstDebugInformation_DoNotShip",
+					Description = "Burst 调试符号文件夹"
 				},
 				new DirectoryPattern {
 					Pattern = "Logs",
