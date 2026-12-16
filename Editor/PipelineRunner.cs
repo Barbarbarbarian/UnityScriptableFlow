@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
@@ -16,6 +17,7 @@ namespace ScriptableFlow.EditorUtils {
             public ScriptableFlowBase Root;
             public List<PlanStep> Steps = new List<PlanStep>();
             public string Error; // cycle detection error
+            public string CycleError; // 执行前环检测命中：禁止执行（预览仍展开到警告处）
         }
 
         private struct PlanStep {
@@ -58,7 +60,8 @@ namespace ScriptableFlow.EditorUtils {
             var plan = new Plan { Root = root };
             var visiting = new HashSet<ScriptableFlowBase>();
             try {
-                ExpandStep(plan.Steps, root, visiting, 0);
+                ExpandStep(plan.Steps, root, visiting, 0,
+                    name => { if (plan.CycleError == null) plan.CycleError = $"循环引用：{name}"; });
             }
             catch (System.Exception e) {
                 plan.Error = e.Message;
@@ -66,18 +69,20 @@ namespace ScriptableFlow.EditorUtils {
             return plan;
         }
 
-        private static void ExpandStep(List<PlanStep> steps, ScriptableFlowBase process, HashSet<ScriptableFlowBase> visiting, int indent) {
+        private static void ExpandStep(List<PlanStep> steps, ScriptableFlowBase process, HashSet<ScriptableFlowBase> visiting, int indent, Action<string> cycle = null) {
             if (process == null) return;
 
             if (!visiting.Add(process)) {
                 steps.Add(new PlanStep { Label = $"⚠ 循环引用：{process.Name}（已展开过，跳过）", Indent = indent });
+                // 预览继续（跳过重入），但标记为不可执行——由 Execute 的入口预检兜底
+                cycle?.Invoke(process.Name);
                 return;
             }
 
             // Pre
             if (process.PreProcesses != null) {
                 foreach (var pre in process.PreProcesses) {
-                    ExpandStep(steps, pre, visiting, indent + 1);
+                    ExpandStep(steps, pre, visiting, indent + 1, cycle);
                 }
             }
 
@@ -87,14 +92,14 @@ namespace ScriptableFlow.EditorUtils {
             // FlowSequence 展开子流程
             if (process is FlowSequence seq && seq.Processes != null) {
                 foreach (var child in seq.Processes) {
-                    ExpandStep(steps, child, visiting, indent + 1);
+                    ExpandStep(steps, child, visiting, indent + 1, cycle);
                 }
             }
 
             // Post
             if (process.PostProcesses != null) {
                 foreach (var post in process.PostProcesses) {
-                    ExpandStep(steps, post, visiting, indent + 1);
+                    ExpandStep(steps, post, visiting, indent + 1, cycle);
                 }
             }
 
@@ -132,6 +137,8 @@ namespace ScriptableFlow.EditorUtils {
 
                 if (!string.IsNullOrEmpty(plan.Error)) {
                     EditorGUILayout.HelpBox($"展开失败：{plan.Error}", MessageType.Error);
+                } else if (!string.IsNullOrEmpty(plan.CycleError)) {
+                    EditorGUILayout.HelpBox($"{plan.CycleError}——已禁止执行（点击执行也会被入口预检拦下，零副作用）", MessageType.Warning);
                 } else if (plan.Steps.Count == 0) {
                     EditorGUILayout.LabelField("（无步骤）", EditorStyles.miniLabel);
                 } else {
@@ -150,7 +157,7 @@ namespace ScriptableFlow.EditorUtils {
 
                 EditorGUILayout.BeginHorizontal();
                 {
-                    GUI.enabled = !EditorApplication.isCompiling && string.IsNullOrEmpty(plan.Error);
+                    GUI.enabled = !EditorApplication.isCompiling && string.IsNullOrEmpty(plan.Error) && string.IsNullOrEmpty(plan.CycleError);
                     if (GUILayout.Button("▶ 执行", GUILayout.Width(100), GUILayout.Height(24))) {
                         ExecutePlan(plan, path);
                         GUIUtility.ExitGUI();

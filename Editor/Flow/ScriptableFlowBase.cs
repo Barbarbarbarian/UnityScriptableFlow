@@ -38,6 +38,18 @@ namespace ScriptableFlow {
         /// 执行本 Process 及其 Pre/Post 链。
         /// </summary>
         public FlowResult Execute(FlowResult input = null, IProgress<float> progress = null) {
+            if (_recursionDepth == 0) {
+                // 最外层调用做一次环检测：发现即阻止，零副作用（否则运行时守卫中止前
+                // 前 32 层的 ExecuteInternal 都是真实执行的——循环里的构建/压缩会反复真跑）
+                var cycle = FindCyclePath(this);
+                if (cycle != null) {
+                    var fail = FlowResult.Fail($"检测到循环引用，已阻止执行：{cycle}");
+                    Debug.LogError($"[{Name}] {fail.ErrorMessage}");
+                    SaveLastResult(fail);
+                    return fail;
+                }
+            }
+
             if (++_recursionDepth > MaxRecursionDepth) {
                 // 配对递减，保持计数器平衡；祖先帧的 finally 会继续减回 0
                 _recursionDepth--;
@@ -125,6 +137,46 @@ namespace ScriptableFlow {
                     EditorTaskbar.Flash();
                 }
             }
+        }
+
+        /// <summary>
+        /// 从 root 沿 Pre / 子流程 / Post 边做 DFS 环检测（白灰黑三色）。
+        /// 返回环路径字符串（如 "A → B → A"），无环返回 null。
+        /// 图规模是资产级的小（几十节点），每次最外层执行付出一次 O(V+E) 可忽略。
+        /// 公开给自动化工具：派发前可先探测目标流程是否存在环。
+        /// </summary>
+        public static string FindCyclePath(ScriptableFlowBase root) {
+            var inPath = new HashSet<ScriptableFlowBase>();
+            var done = new HashSet<ScriptableFlowBase>();
+            var path = new List<ScriptableFlowBase>();
+            string found = null;
+
+            void Visit(ScriptableFlowBase node) {
+                if (found != null || node == null || done.Contains(node)) return;
+                if (!inPath.Add(node)) {
+                    // 灰节点命中：从其在当前路径首次出现处截出环
+                    var idx = path.IndexOf(node);
+                    var cycle = path.GetRange(idx, path.Count - idx);
+                    cycle.Add(node);
+                    found = string.Join(" → ", cycle.ConvertAll(c => c.Name));
+                    return;
+                }
+                path.Add(node);
+                if (node.PreProcesses != null)
+                    foreach (var c in node.PreProcesses) Visit(c);
+                if (found == null && node is FlowSequence seq && seq.Processes != null)
+                    foreach (var c in seq.Processes) Visit(c);
+                if (found == null && node.PostProcesses != null)
+                    foreach (var c in node.PostProcesses) Visit(c);
+                if (found == null) {
+                    done.Add(node);
+                    path.RemoveAt(path.Count - 1);
+                    inPath.Remove(node);
+                }
+            }
+
+            Visit(root);
+            return found;
         }
 
         /// <summary>子类实现具体的处理逻辑。</summary>

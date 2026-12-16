@@ -96,7 +96,7 @@ UnityScriptableFlow 内置的构建流程（BuildScript）增强了 Unity 构建
 
 | 概念 | 一句话 |
 |---|---|
-| `ScriptableFlowBase` | 所有流程的基类：`PreProcesses → 自身 → PostProcesses` 链式执行，任一环失败即中断；内置递归深度保护、取消令牌、上次执行结果记录 |
+| `ScriptableFlowBase` | 所有流程的基类：`PreProcesses → 自身 → PostProcesses` 链式执行，任一环失败即中断；执行前环检测（发现循环引用即拒绝、零副作用）+ 递归深度保护兜底；取消令牌、上次执行结果记录 |
 | `FlowResult` | 流程间传递的上下文：`Success` / `ErrorMessage` / `Data` 字典（跨流程传参，如 `BuildPath`）；共享键集中在 `FlowResultKeys` |
 | `FlowSequence` | 序列容器：把若干流程资产按顺序串成一个整体流程 |
 
@@ -119,7 +119,7 @@ flowchart LR
 
 - 序列按顺序执行 `Processes` 列表中的各流程；某个流程失败后，后续流程自动跳过，整条返回失败原因
 - **何时用 FlowSequence、何时用 Pre/Post**：想作为一条独立可执行的流程（Pipeline Runner 里列为根、双击即跑、可跨项目复用）→ 用 FlowSequence；想让某些流程只在某个流程前后运行（构建前转表、构建后压缩）→ 挂那个流程的 `PreProcesses` / `PostProcesses`
-- 两者可混用：序列可以被挂进其他流程的前后处理里嵌套组合；Pipeline Runner 会递归展开预览，并有循环引用检测与递归深度保护兜底
+- 两者可混用：序列可以被挂进其他流程的前后处理里嵌套组合；执行前做环检测（Pipeline Runner 预览标记并禁用执行，Runner API 派发即拒绝），递归深度保护兜底
 - 只有 BuildScript 和 FlowSequence 会作为可执行根出现在 Pipeline Runner 里——非构建类流程想单独可执行，包进 FlowSequence 即可
 
 ## 安装

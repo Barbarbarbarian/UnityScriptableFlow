@@ -62,6 +62,8 @@ namespace ScriptableFlow {
         public static FlowResult Run(string assetPath) {
             var (flow, error) = LoadFlow(assetPath);
             if (flow == null) return FlowResult.Fail(error);
+            var cycle = ScriptableFlowBase.FindCyclePath(flow);
+            if (cycle != null) return FlowResult.Fail($"检测到循环引用，已阻止执行：{cycle}");
             if (!BeginRun()) return FlowResult.Fail("另一个 Runner 执行正在进行中（不允许并发）");
 
             var prevHeadless = Headless;
@@ -87,6 +89,9 @@ namespace ScriptableFlow {
         public static string RunAsync(string assetPath) {
             var (flow, error) = LoadFlow(assetPath);
             if (flow == null) throw new ArgumentException(error, nameof(assetPath));
+            var cycle = ScriptableFlowBase.FindCyclePath(flow);
+            if (cycle != null)
+                throw new InvalidOperationException($"检测到循环引用，已阻止执行：{cycle}");
             if (EditorApplication.isCompiling)
                 throw new InvalidOperationException("Unity 正在编译脚本，编译完成后再派发");
             if (!BeginRun())
