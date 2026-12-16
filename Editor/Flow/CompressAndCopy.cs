@@ -22,6 +22,9 @@ namespace ScriptableFlow {
 				Debug.LogError($"目标目录不存在：{DestDir}");
 		}
 
+				/// <summary>类型级说明（Agent 经 Describe/ListFlows 读取）。</summary>
+		public override string TypeHint => "把构建目录压缩成 zip（可带 24h 制时间戳），ZipPath 传给下游";
+
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
 			var source = !input.Data.TryGetValue(FlowResultKeys.BuildPath, out var buildPath) || string.IsNullOrEmpty(buildPath)
 				? SourceDir

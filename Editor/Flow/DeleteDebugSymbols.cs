@@ -43,6 +43,9 @@ namespace ScriptableFlow {
 		/// </summary>
 		public bool RequireConfirmation = false;
 
+				/// <summary>类型级说明（Agent 经 Describe/ListFlows 读取）。</summary>
+		public override string TypeHint => "按 gitignore 式模式删除调试符号目录（IL2CPP 备份、Burst、Symbols），不碰运行时必需文件";
+
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
 			if (!input.Data.TryGetValue(FlowResultKeys.BuildPath, out string buildPath) || string.IsNullOrEmpty(buildPath)) {
 				return FlowResult.Fail("构建路径参数 'BuildPath' 未找到");

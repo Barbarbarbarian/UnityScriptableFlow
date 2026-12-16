@@ -176,8 +176,11 @@ flowchart LR
 除 GUI 外，所有流程可经静态 API `ScriptableFlowRunner` 驱动，配合 [UnityUse](https://github.com/Barbarbarbarian/UnityUse)（Unity 编辑器 CLI / UCMD 自动化工具）全程无人值守执行。包内自带两个 Addon，装好即被 `list_addons` 发现：
 
 ```bash
-# 发现可执行流程
+# 发现可执行流程（含用途摘要：用户写的 Description，缺省回退类型说明）
 UnityUse execute_script Packages/scriptable_flow/Addons/list_flows.ucmd
+
+# 看某条流程完整链路（前处理 → 根 → 后处理，每步带说明）
+UnityUse execute_script Packages/scriptable_flow/Addons/describe_flow.ucmd --args '{"asset_path":"Assets/FlowDemo/DemoBuild.asset"}'
 
 # 派发执行（立即返回 jobId，长流程不阻塞调用方）
 UnityUse execute_script Packages/scriptable_flow/Addons/run_flow.ucmd --args '{"asset_path":"Assets/FlowDemo/DemoBuild.asset"}'
@@ -185,6 +188,8 @@ UnityUse execute_script Packages/scriptable_flow/Addons/run_flow.ucmd --args '{"
 # 收集结果（完成时 Console 打 "[ScriptableFlow] DONE {json}" marker，含 success/durationSec/Data）
 UnityUse await_log --filter "ScriptableFlow DONE" --since "<派发时刻>" --timeout 600
 ```
+
+流程资产可填 `Description` 字段说明用途；未填写时 API 以类型级说明（`TypeHint`）回退，`Describe(path)` 会展开含前/后处理的完整链路供 Agent 理解。
 
 Runner 驱动的执行自动进入 **Headless 模式**：跳过可取消进度条与逐步确认对话框（`DeleteDebugSymbols` 的 `RequireConfirmation`、`ExecuteShellCmd` 的 `PauseOnFinished` 在此模式下被忽略），不会因模态 UI 卡住无人值守会话；并带并发互斥与编译期拒绝启动护栏。短流程也可用同步 API `ScriptableFlowRunner.Run(path)` 直接拿 `FlowResult` 返回值。
 

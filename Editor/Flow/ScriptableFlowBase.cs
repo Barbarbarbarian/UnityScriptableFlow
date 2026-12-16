@@ -17,6 +17,15 @@ namespace ScriptableFlow {
         private const int MaxRecursionDepth = 32;
 
         public string Name;
+
+        /// <summary>这个流程是干什么的（人写的用途说明）。Agent 经 Describe/ListFlows 读取；
+        /// 留空时下游展示回退到 <see cref="TypeHint"/>。</summary>
+        [TextArea] public string Description;
+
+        /// <summary>类型级的一句话说明（"目录复制…"之类）。内置步骤各自覆写；
+        /// 自定义步骤可 override 提供默认描述，用户填了 <see cref="Description"/> 时以其为准。</summary>
+        public virtual string TypeHint => GetType().Name;
+
         public List<ScriptableFlowBase> PreProcesses;
         public List<ScriptableFlowBase> PostProcesses;
 

@@ -15,6 +15,9 @@ namespace ScriptableFlow {
 		public bool DryRun = true;
 		public bool PauseOnFinished = false;
 
+				/// <summary>类型级说明（Agent 经 Describe/ListFlows 读取）。</summary>
+		public override string TypeHint => "执行 PowerShell 命令/脚本（优先 pwsh，默认 DryRun 只打印）；可把上游 Data 转 PowerShell hashtable 传参";
+
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
 			string cmd;
 			string arguments;

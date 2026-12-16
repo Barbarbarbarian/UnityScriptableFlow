@@ -18,6 +18,28 @@ namespace ScriptableFlow {
         public string Name;
         /// <summary>流程类名（BuildScript / FlowSequence）。</summary>
         public string TypeName;
+        /// <summary>用户填写的用途说明（ScriptableFlowBase.Description）。</summary>
+        public string Description;
+        /// <summary>类型级一句话说明；Description 为空时的回退。</summary>
+        public string TypeHint;
+    }
+
+    /// <summary>Describe 展开的单条步骤信息（前处理 → 根 → 后处理顺序，Depth 为层级）。</summary>
+    public class StepInfo {
+        /// <summary>层级：根为 0，其前/后处理与子流程为 1，依此递增。</summary>
+        public int Depth;
+        /// <summary>该步骤在链中的位置："root" / "pre" / "post" / "child"（FlowSequence 子流程）/ "cycle"（检测到环，跳过）。</summary>
+        public string Kind;
+        /// <summary>步骤资产的项目相对路径。</summary>
+        public string AssetPath;
+        /// <summary>资产 Name 字段。</summary>
+        public string Name;
+        /// <summary>流程类名。</summary>
+        public string TypeName;
+        /// <summary>用户填写的用途说明；空串表示未填写。</summary>
+        public string Description;
+        /// <summary>类型级一句话说明。</summary>
+        public string TypeHint;
     }
 
     /// <summary>
@@ -50,9 +72,63 @@ namespace ScriptableFlow {
                     Path = path,
                     Name = flow.Name,
                     TypeName = flow.GetType().Name,
+                    Description = flow.Description,
+                    TypeHint = flow.TypeHint,
                 });
             }
             return flows;
+        }
+
+        /// <summary>
+        /// 把一条流程展开成完整的执行链（前处理 → 根 → 后处理，递归 FlowSequence 子流程），
+        /// 每步带层级、位置、资产路径与说明——供 Agent 在派发前理解"这条流程是干什么的"。
+        /// 只读操作：与 Pipeline Runner 预览同语义，检测到环不抛错、插入 "cycle" 条目并跳过重入；
+        /// 菱形引用（非环的共享引用）如实重复列出，与实际执行次数一致。
+        /// </summary>
+        /// <exception cref="ArgumentException">路径无效或资产不存在。</exception>
+        public static List<StepInfo> Describe(string assetPath) {
+            var (flow, error) = LoadFlow(assetPath);
+            if (flow == null) throw new ArgumentException(error, nameof(assetPath));
+
+            var steps = new List<StepInfo>();
+            var inPath = new HashSet<ScriptableFlowBase>();
+            ExpandDescribe(steps, flow, 0, "root", inPath);
+            return steps;
+        }
+
+        static void ExpandDescribe(List<StepInfo> steps, ScriptableFlowBase node, int depth, string kind, HashSet<ScriptableFlowBase> inPath) {
+            if (node == null) return;
+            if (!inPath.Add(node)) {
+                steps.Add(new StepInfo {
+                    Depth = depth,
+                    Kind = "cycle",
+                    Name = node.Name,
+                    TypeName = node.GetType().Name,
+                    Description = "⚠ 循环引用：已展开过，跳过（执行会被入口预检阻止）",
+                });
+                return;
+            }
+
+            if (node.PreProcesses != null)
+                foreach (var c in node.PreProcesses) ExpandDescribe(steps, c, depth + 1, "pre", inPath);
+
+            steps.Add(new StepInfo {
+                Depth = depth,
+                Kind = kind,
+                AssetPath = AssetDatabase.GetAssetPath(node),
+                Name = node.Name,
+                TypeName = node.GetType().Name,
+                Description = node.Description,
+                TypeHint = node.TypeHint,
+            });
+
+            if (node is FlowSequence seq && seq.Processes != null)
+                foreach (var c in seq.Processes) ExpandDescribe(steps, c, depth + 1, "child", inPath);
+
+            if (node.PostProcesses != null)
+                foreach (var c in node.PostProcesses) ExpandDescribe(steps, c, depth + 1, "post", inPath);
+
+            inPath.Remove(node);
         }
 
         /// <summary>

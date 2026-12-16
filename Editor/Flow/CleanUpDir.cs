@@ -16,6 +16,9 @@ namespace ScriptableFlow {
 		public string Extension = "*";
 		public bool Recursive = false;
 
+				/// <summary>类型级说明（Agent 经 Describe/ListFlows 读取）。</summary>
+		public override string TypeHint => "按扩展名删除目录内文件（连 .meta 一起）";
+
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
 			try {
 				DeleteFilesInDir(TargetDir, Extension, Recursive);

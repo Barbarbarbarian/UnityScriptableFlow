@@ -36,6 +36,9 @@ namespace ScriptableFlow {
 			public string BuildDate;
 		}
 
+				/// <summary>类型级说明（Agent 经 Describe/ListFlows 读取）。</summary>
+		public override string TypeHint => "调用 BuildPipeline 打包；产物目录自动命名，BuildNum 自增，写 BuildInfo.txt，BuildPath 传给下游";
+
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress,
 			CancellationToken ct) {
 			Debug.Log("Building In Process...");
