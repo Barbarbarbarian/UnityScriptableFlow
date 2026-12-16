@@ -143,7 +143,11 @@ flowchart LR
 3. `PostProcesses` 列表依次放 `DeleteDebugSymbols` → `CompressAndCopy` → `ExecuteShellCmd`
 4. `Tools → Pipeline Runner` 预览整条执行计划（前处理 → 构建 → 后处理），点"▶ 执行"
 
-【填：上述配置的截图——BuildScript Inspector（字段 + Pre/Post 列表）与 Pipeline Runner 执行计划】
+在 Sandbox 工程里配置完成的实际效果（DemoBuild 资产 + Pipeline Runner 预览）：
+
+![DemoBuild 资产：构建配置与前/后处理列表](Documentation~/images/quickstart-inspector.png)
+
+![Pipeline Runner 预览的执行计划：前处理 → 构建 → 后处理](Documentation~/images/quickstart-pipeline-runner.png)
 
 ## 内置流程
 
