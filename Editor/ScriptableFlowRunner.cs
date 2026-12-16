@@ -37,7 +37,7 @@ namespace ScriptableFlow {
     public class StepInfo {
         /// <summary>层级：根为 0，其前/后处理与子流程为 1，依此递增。</summary>
         public int Depth;
-        /// <summary>该步骤在链中的位置："root" / "pre" / "post" / "child"（FlowSequence 子流程）/ "cycle"（检测到环，跳过）。</summary>
+        /// <summary>该步骤在链中的位置："root" / "pre" / "post" / "child"（FlowSequence 子流程）/ "cycle"（检测到环，跳过）/ "truncated"（超过 maxDepth 展开边界，子链未展开）。</summary>
         public string Kind;
         /// <summary>步骤资产的项目相对路径。</summary>
         public string AssetPath;
@@ -103,19 +103,28 @@ namespace ScriptableFlow {
         /// 每步带层级、位置、资产路径与说明——供 Agent 在派发前理解"这条流程是干什么的"。
         /// 只读操作：与 Pipeline Runner 预览同语义，检测到环不抛错、插入 "cycle" 条目并跳过重入；
         /// 菱形引用（非环的共享引用）如实重复列出，与实际执行次数一致。
+        /// 展开深度超过 <paramref name="maxDepth"/> 的子链以 "truncated" 条目标记（不静默丢弃）。
         /// </summary>
+        /// <param name="assetPath">流程资产的项目相对（或项目内绝对）路径。</param>
+        /// <param name="maxDepth">展开深度上限（根为 0）；默认 32，与运行时递归守卫同量级。</param>
         /// <exception cref="ArgumentException">路径无效或资产不存在。</exception>
-        public static List<StepInfo> Describe(string assetPath) {
+        /// <exception cref="ArgumentOutOfRangeException">maxDepth 为负。</exception>
+        public static List<StepInfo> Describe(string assetPath, int maxDepth = DefaultMaxDepth) {
+            if (maxDepth < 0)
+                throw new ArgumentOutOfRangeException(nameof(maxDepth), "maxDepth 必须 >= 0");
             var (flow, error) = LoadFlow(assetPath);
             if (flow == null) throw new ArgumentException(error, nameof(assetPath));
 
             var steps = new List<StepInfo>();
             var inPath = new HashSet<ScriptableFlowBase>();
-            ExpandDescribe(steps, flow, 0, "root", inPath);
+            ExpandDescribe(steps, flow, 0, "root", inPath, maxDepth);
             return steps;
         }
 
-        static void ExpandDescribe(List<StepInfo> steps, ScriptableFlowBase node, int depth, string kind, HashSet<ScriptableFlowBase> inPath) {
+        /// <summary>Describe 的默认展开深度上限。</summary>
+        public const int DefaultMaxDepth = 32;
+
+        static void ExpandDescribe(List<StepInfo> steps, ScriptableFlowBase node, int depth, string kind, HashSet<ScriptableFlowBase> inPath, int maxDepth) {
             if (node == null) return;
             if (!inPath.Add(node)) {
                 steps.Add(new StepInfo {
@@ -129,7 +138,10 @@ namespace ScriptableFlow {
             }
 
             if (node.PreProcesses != null)
-                foreach (var c in node.PreProcesses) ExpandDescribe(steps, c, depth + 1, "pre", inPath);
+                foreach (var c in node.PreProcesses) {
+                    if (depth + 1 > maxDepth) { AddCut(steps, c, depth + 1, "pre", maxDepth); continue; }
+                    ExpandDescribe(steps, c, depth + 1, "pre", inPath, maxDepth);
+                }
 
             steps.Add(new StepInfo {
                 Depth = depth,
@@ -143,12 +155,29 @@ namespace ScriptableFlow {
             });
 
             if (node is FlowSequence seq && seq.Processes != null)
-                foreach (var c in seq.Processes) ExpandDescribe(steps, c, depth + 1, "child", inPath);
+                foreach (var c in seq.Processes) {
+                    if (depth + 1 > maxDepth) { AddCut(steps, c, depth + 1, "child", maxDepth); continue; }
+                    ExpandDescribe(steps, c, depth + 1, "child", inPath, maxDepth);
+                }
 
             if (node.PostProcesses != null)
-                foreach (var c in node.PostProcesses) ExpandDescribe(steps, c, depth + 1, "post", inPath);
+                foreach (var c in node.PostProcesses) {
+                    if (depth + 1 > maxDepth) { AddCut(steps, c, depth + 1, "post", maxDepth); continue; }
+                    ExpandDescribe(steps, c, depth + 1, "post", inPath, maxDepth);
+                }
 
             inPath.Remove(node);
+        }
+
+        static void AddCut(List<StepInfo> steps, ScriptableFlowBase node, int depth, string kind, int maxDepth) {
+            steps.Add(new StepInfo {
+                Depth = depth,
+                Kind = "truncated",
+                AssetPath = node != null ? AssetDatabase.GetAssetPath(node) : null,
+                Name = node?.Name,
+                TypeName = node?.GetType().Name,
+                Description = $"已到 maxDepth={maxDepth} 展开边界，子链未展开（不影响执行；加大 maxDepth 可看全）",
+            });
         }
 
         /// <summary>

@@ -1,10 +1,11 @@
 // @name Describe ScriptableFlow Pipeline
-// @description Expand a ScriptableFlow flow asset into its full execution chain (pre -> self -> post, recursive through FlowSequence children). Each step carries name, type, user-written description (falls back to type hint) and the asset's ACTUAL configuration values - lets an agent understand what a flow does, including its pre/post-processing, before dispatching it. Read-only: cycles are reported as "cycle" entries instead of erroring.
+// @description Expand a ScriptableFlow flow asset into its full execution chain (pre -> self -> post, recursive through FlowSequence children). Each step carries name, type, user-written description (falls back to type hint) and the asset's ACTUAL configuration values - lets an agent understand what a flow does, including its pre/post-processing, before dispatching it. Read-only: cycles are reported as "cycle" entries; chains deeper than max_depth as "truncated" entries.
 // @category ScriptableFlow
 // @param asset_path : string "Project-relative path of the flow asset, e.g. Assets/FlowDemo/DemoBuild.asset. List candidates with the List ScriptableFlow Pipelines addon."
+// @param max_depth : int = 32 "Expansion depth limit (root = 0). Sub-chains beyond it are listed as 'truncated' markers with their identity."
 // @returns Ordered list of steps: {depth, kind, asset_path, name, type, description, type_hint, config}
 
-var steps = ScriptableFlowRunner.Describe(asset_path);
+var steps = ScriptableFlowRunner.Describe(asset_path, max_depth);
 foreach (var s in steps) {
     log(new string(' ', s.Depth * 2) + s);
 }

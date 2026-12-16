@@ -179,8 +179,8 @@ flowchart LR
 # 发现可执行流程（含用途摘要：用户写的 Description，缺省回退类型说明）
 UnityUse execute_script Packages/scriptable_flow/Addons/list_flows.ucmd
 
-# 看某条流程完整链路（前处理 → 根 → 后处理，每步带说明）
-UnityUse execute_script Packages/scriptable_flow/Addons/describe_flow.ucmd --args '{"asset_path":"Assets/FlowDemo/DemoBuild.asset"}'
+# 看某条流程完整链路（前处理 → 根 → 后处理，每步带说明与实际配置；max_depth 控制展开深度，超界的子链以 "truncated" 条目标记）
+UnityUse execute_script Packages/scriptable_flow/Addons/describe_flow.ucmd --args '{"asset_path":"Assets/FlowDemo/DemoBuild.asset", "max_depth": 32}'
 
 # 派发执行（立即返回 jobId，长流程不阻塞调用方）
 UnityUse execute_script Packages/scriptable_flow/Addons/run_flow.ucmd --args '{"asset_path":"Assets/FlowDemo/DemoBuild.asset"}'
