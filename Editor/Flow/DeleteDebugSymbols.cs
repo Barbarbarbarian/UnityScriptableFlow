@@ -70,8 +70,8 @@ namespace ScriptableFlow {
 								Debug.Log($"发现调试符号文件夹: {dir}");
 							}
 
-							// 可选的确认步骤（无人值守流水线中应保持关闭）
-							if (RequireConfirmation && !EditorUtility.DisplayDialog(
+							// 可选的确认步骤（无人值守流水线中应保持关闭；Runner Headless 驱动时强制跳过）
+							if (!ScriptableFlowRunner.Headless && RequireConfirmation && !EditorUtility.DisplayDialog(
 								"确认删除",
 								$"确定要删除调试符号文件夹吗？\n\n路径: {dir}\n描述: {pattern.Description}",
 								"确定",

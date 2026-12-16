@@ -1,0 +1,9 @@
+// @name Run ScriptableFlow Pipeline
+// @description Dispatch a ScriptableFlow flow asset (BuildScript / FlowSequence) for execution by project-relative path. Returns a job id immediately; the flow runs on the editor main thread and completion is logged to the Console as "[ScriptableFlow] DONE {json}". Collect it with: UnityUse await_log --filter "ScriptableFlow DONE" --since "<dispatch time>"
+// @category ScriptableFlow
+// @param asset_path : string "Project-relative path of the flow asset, e.g. Assets/FlowDemo/DemoBuild.asset. List candidates with the List ScriptableFlow Pipelines addon."
+// @returns Job id string for the dispatched run
+
+var job = ScriptableFlowRunner.RunAsync(asset_path);
+log($"dispatched {job} - collect the result: await_log --filter \"ScriptableFlow DONE\"");
+return job;

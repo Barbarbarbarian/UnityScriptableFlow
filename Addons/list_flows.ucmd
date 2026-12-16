@@ -1,0 +1,14 @@
+// @name List ScriptableFlow Pipelines
+// @description List runnable ScriptableFlow root assets (BuildScript / FlowSequence) in the project with their asset paths - the values accepted by the Run ScriptableFlow Pipeline addon's asset_path parameter.
+// @category ScriptableFlow
+// @returns List of flows, each {path, name, type}
+
+var flows = ScriptableFlowRunner.ListFlows();
+if (flows.Count == 0) {
+    log("no runnable flows found - create one via Create -> Scriptable Flow");
+    return flows;
+}
+foreach (var f in flows) {
+    log($"{f.TypeName}  {f.Path}  ({f.Name})");
+}
+return flows;

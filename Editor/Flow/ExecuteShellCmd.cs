@@ -29,7 +29,9 @@ namespace ScriptableFlow {
 
 			Debug.Log($"Command: {cmd}");
 			if (!DryRun) {
-				string psArgs = PauseOnFinished ? $"-Noexit -Command \"{cmd}\"" : $"-Command \"{cmd}\"";
+				// Headless（Runner 驱动）忽略 PauseOnFinished：-NoExit 会让 WaitForExit() 永不返回
+				bool pauseOnFinish = PauseOnFinished && !ScriptableFlowRunner.Headless;
+				string psArgs = pauseOnFinish ? $"-Noexit -Command \"{cmd}\"" : $"-Command \"{cmd}\"";
 				var process = StartPowerShell(psArgs);
 				process.WaitForExit();
 				if (process.ExitCode != 0) {

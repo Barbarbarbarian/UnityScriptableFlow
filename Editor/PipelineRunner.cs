@@ -47,17 +47,9 @@ namespace ScriptableFlow.EditorUtils {
 	private void RefreshPlans() {
             _plans.Clear();
 
-            // 只支持 BuildScript 和 FlowSequence
-            foreach (var type in new[] { "t:BuildScript", "t:FlowSequence" }) {
-                var guids = AssetDatabase.FindAssets(type);
-                foreach (var guid in guids) {
-                    var path = AssetDatabase.GUIDToAssetPath(guid);
-                    var process = AssetDatabase.LoadAssetAtPath<ScriptableFlowBase>(path);
-                    if (process == null) continue;
-
-                    var plan = BuildPlan(process);
-                    _plans[path] = plan;
-                }
+            // 只支持 BuildScript 和 FlowSequence（根扫描逻辑与 ScriptableFlowRunner 共享）
+            foreach (var (process, path) in ScriptableFlowRunner.ScanRootFlows()) {
+                _plans[path] = BuildPlan(process);
             }
             _needsRefresh = false;
         }

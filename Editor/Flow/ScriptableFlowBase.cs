@@ -48,7 +48,13 @@ namespace ScriptableFlow {
             }
 
             var cts = new CancellationTokenSource();
-            var progressReporter = progress ?? new EditorProgressReporter(Name, cts);
+            IProgress<float> progressReporter = progress;
+            if (progressReporter == null) {
+                // Headless（Runner 驱动）下跳过可取消进度条——无人值守没有"点取消"的人
+                progressReporter = ScriptableFlowRunner.Headless
+                    ? NullProgress.Instance
+                    : new EditorProgressReporter(Name, cts);
+            }
             try {
                 var result = input ?? FlowResult.Ok();
                 if (!result.Success) {
@@ -137,6 +143,12 @@ namespace ScriptableFlow {
             _lastRunTime = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             _lastResult = result.Success ? "成功" : $"失败：{result.ErrorMessage}";
             UnityEditor.EditorUtility.SetDirty(this);
+        }
+
+        /// <summary>Headless 执行用的空进度上报器：不渲染进度条，无取消入口。</summary>
+        private sealed class NullProgress : IProgress<float> {
+            public static readonly NullProgress Instance = new NullProgress();
+            public void Report(float value) { }
         }
 
         /// <summary>
