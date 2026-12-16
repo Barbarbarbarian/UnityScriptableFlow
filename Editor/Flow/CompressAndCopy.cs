@@ -25,6 +25,9 @@ namespace ScriptableFlow {
 				/// <summary>类型级说明（Agent 经 Describe/ListFlows 读取）。</summary>
 		public override string TypeHint => "把构建目录压缩成 zip（可带 24h 制时间戳），ZipPath 传给下游";
 
+		/// <summary>本资产的实际配置值摘要。</summary>
+		public override string ConfigSummary() => $"{Trunc(SourceDir, 40)} -> {Trunc(DestDir, 40)} (timestamp={AppendTimestamp})";
+
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
 			var source = !input.Data.TryGetValue(FlowResultKeys.BuildPath, out var buildPath) || string.IsNullOrEmpty(buildPath)
 				? SourceDir

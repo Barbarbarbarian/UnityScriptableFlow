@@ -189,7 +189,7 @@ UnityUse execute_script Packages/scriptable_flow/Addons/run_flow.ucmd --args '{"
 UnityUse await_log --filter "ScriptableFlow DONE" --since "<派发时刻>" --timeout 600
 ```
 
-流程资产可填 `Description` 字段说明用途；未填写时 API 以类型级说明（`TypeHint`）回退，`Describe(path)` 会展开含前/后处理的完整链路供 Agent 理解。
+流程资产可填 `Description` 字段说明用途；未填写时 API 以类型级说明（`TypeHint`）回退。`Describe(path)` 展开含前/后处理的完整链路，每步内联**该资产的实际配置值**（`ConfigSummary`——内置步骤精选字段，自定义步骤由基类反射自动内联公共字段），供 Agent 派发前理解"这条流程对什么输入做什么"。`ToString()` 输出同样摘要，日志与 `log()` 渲染自动可读。
 
 Runner 驱动的执行自动进入 **Headless 模式**：跳过可取消进度条与逐步确认对话框（`DeleteDebugSymbols` 的 `RequireConfirmation`、`ExecuteShellCmd` 的 `PauseOnFinished` 在此模式下被忽略），不会因模态 UI 卡住无人值守会话；并带并发互斥与编译期拒绝启动护栏。短流程也可用同步 API `ScriptableFlowRunner.Run(path)` 直接拿 `FlowResult` 返回值。
 

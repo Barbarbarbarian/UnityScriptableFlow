@@ -22,6 +22,15 @@ namespace ScriptableFlow {
         public string Description;
         /// <summary>类型级一句话说明；Description 为空时的回退。</summary>
         public string TypeHint;
+        /// <summary>本资产实际配置值摘要（ConfigSummary）。</summary>
+        public string Config;
+
+        /// <summary>"TypeName Path (Name) - 描述; 配置" 形式，供日志与集合渲染直接可读。</summary>
+        public override string ToString() {
+            var desc = string.IsNullOrEmpty(Description) ? TypeHint : Description;
+            var cfg = string.IsNullOrEmpty(Config) ? "" : $"; {Config}";
+            return $"{TypeName}  {Path}  ({Name}) - {desc}{cfg}";
+        }
     }
 
     /// <summary>Describe 展开的单条步骤信息（前处理 → 根 → 后处理顺序，Depth 为层级）。</summary>
@@ -40,6 +49,15 @@ namespace ScriptableFlow {
         public string Description;
         /// <summary>类型级一句话说明。</summary>
         public string TypeHint;
+        /// <summary>本资产实际配置值摘要；cycle 条目为空。</summary>
+        public string Config;
+
+        /// <summary>"[kind] Name (Type) - 描述; 配置" 形式，供日志与集合渲染直接可读。</summary>
+        public override string ToString() {
+            var desc = string.IsNullOrEmpty(Description) ? TypeHint : Description;
+            var cfg = string.IsNullOrEmpty(Config) ? "" : $"; {Config}";
+            return $"[{Kind}] {Name} ({TypeName}) - {desc}{cfg}";
+        }
     }
 
     /// <summary>
@@ -74,6 +92,7 @@ namespace ScriptableFlow {
                     TypeName = flow.GetType().Name,
                     Description = flow.Description,
                     TypeHint = flow.TypeHint,
+                    Config = flow.ConfigSummary(),
                 });
             }
             return flows;
@@ -120,6 +139,7 @@ namespace ScriptableFlow {
                 TypeName = node.GetType().Name,
                 Description = node.Description,
                 TypeHint = node.TypeHint,
+                Config = node.ConfigSummary(),
             });
 
             if (node is FlowSequence seq && seq.Processes != null)

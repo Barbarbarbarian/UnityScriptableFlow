@@ -26,6 +26,44 @@ namespace ScriptableFlow {
         /// 自定义步骤可 override 提供默认描述，用户填了 <see cref="Description"/> 时以其为准。</summary>
         public virtual string TypeHint => GetType().Name;
 
+        /// <summary>
+        /// 本资产的实际配置值摘要（实例级，与类型级的 <see cref="TypeHint"/> 互补）。
+        /// 内置步骤覆写为精选字段；基类反射兜底遍历公共字段（自定义步骤零成本自动内联）。
+        /// 供 Describe/ListFlows/ToString 内联输出。
+        /// </summary>
+        public virtual string ConfigSummary() {
+            var sb = new System.Text.StringBuilder();
+            foreach (var f in GetType().GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)) {
+                if (f.Name == nameof(Name) || f.Name == nameof(Description) ||
+                    f.Name == nameof(PreProcesses) || f.Name == nameof(PostProcesses)) continue;
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(f.Name).Append('=');
+                var v = f.GetValue(this);
+                if (v == null || (v is UnityEngine.Object uo && !uo)) { sb.Append("null"); continue; }
+                if (v is System.Collections.ICollection col) { sb.Append($"[{col.Count} 项]"); continue; }
+                sb.Append(Trunc(v.ToString(), 60));
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>截断过长的值（配置摘要与路径展示用）。</summary>
+        protected static string Trunc(string s, int max) {
+            if (string.IsNullOrEmpty(s) || s.Length <= max) return s;
+            return s.Substring(0, max - 1) + "…";
+        }
+
+        /// <summary>
+        /// "Name (Type) - 描述; 配置" 形式的摘要：任何日志/字符串插值/集合渲染
+        /// （如 UCMD 的 log）都自动可读。结构化消费请走 Describe/ListFlows。
+        /// </summary>
+        public override string ToString() {
+            var desc = string.IsNullOrEmpty(Description) ? TypeHint : Description;
+            var cfg = ConfigSummary();
+            return string.IsNullOrEmpty(cfg)
+                ? $"{Name} ({GetType().Name}) - {desc}"
+                : $"{Name} ({GetType().Name}) - {desc}; {cfg}";
+        }
+
         public List<ScriptableFlowBase> PreProcesses;
         public List<ScriptableFlowBase> PostProcesses;
 

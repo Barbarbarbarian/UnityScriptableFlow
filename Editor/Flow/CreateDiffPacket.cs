@@ -24,6 +24,9 @@ namespace ScriptableFlow {
 				/// <summary>类型级说明（Agent 经 Describe/ListFlows 读取）。</summary>
 		public override string TypeHint => "调用外部 PowerShell 差分脚本打差分包；基线自动滚动为最近一次构建";
 
+		/// <summary>本资产的实际配置值摘要。</summary>
+		public override string ConfigSummary() => $"script={Trunc(ScriptPath, 40)}, out={Trunc(OutputZipPath, 40)}, fromUpstream={ReceiveArgsFromUpstream}";
+
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
 			if (ReceiveArgsFromUpstream) {
 				if (!input.Data.TryGetValue(FlowResultKeys.BuildPath, out var buildPath) || string.IsNullOrEmpty(buildPath)) {

@@ -22,6 +22,9 @@ namespace ScriptableFlow {
 				/// <summary>类型级说明（Agent 经 Describe/ListFlows 读取）。</summary>
 		public override string TypeHint => "目录复制，典型用于拷配置进 Assets/StreamingAssets；支持扩展名过滤、递归、复制前清理、.meta 同步";
 
+		/// <summary>本资产的实际配置值摘要。</summary>
+		public override string ConfigSummary() => $"{Trunc(SourceDir, 40)} -> {Trunc(DestDir, 40)} (ext={Extension}, recursive={Recursive}, cleanFirst={CleanUpBeforeCopy})";
+
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
 			if (Directory.Exists(SourceDir)) {
 				try {

@@ -1,7 +1,7 @@
 // @name List ScriptableFlow Pipelines
-// @description List runnable ScriptableFlow root assets (BuildScript / FlowSequence) in the project with their asset paths and a purpose summary (user-written Description, falling back to the type hint) - the values accepted by run_flow / describe_flow's asset_path parameter.
+// @description List runnable ScriptableFlow root assets (BuildScript / FlowSequence) with asset path, purpose summary (user Description, falling back to type hint) and the root asset's actual configuration values - the paths accepted by run_flow / describe_flow's asset_path parameter.
 // @category ScriptableFlow
-// @returns List of flows: {path, name, type, description, type_hint}
+// @returns List of flows: {path, name, type, description, type_hint, config}
 
 var flows = ScriptableFlowRunner.ListFlows();
 if (flows.Count == 0) {
@@ -9,7 +9,6 @@ if (flows.Count == 0) {
     return flows;
 }
 foreach (var f in flows) {
-    var desc = string.IsNullOrEmpty(f.Description) ? f.TypeHint : f.Description;
-    log($"{f.TypeName}  {f.Path}  ({f.Name}) - {desc}");
+    log(f);
 }
 return flows;
