@@ -59,7 +59,7 @@
 UnityScriptableFlow 内置的构建流程（BuildScript）增强了 Unity 构建的功能，方便用户结合其他流程，搭建自己的构建流水线；也方便一个项目里拥有多个不同配置的构建流程，如为不同平台、不同客户分别打造各自的发布流程。每个构建流程可以配置：
 
 - 构建输出目录（`BuildResultPath`）
-- 加入的场景
+- 加入的场景（列表下方 "Add Scene..." 按钮弹出文件选择器选取场景，自动转为项目相对路径追加；项目外场景拒绝并警告）
 - 打包平台（Windows 64 / Windows / Android 等）
 - Development 构建开关（对应 Debug/Release 类型与调试相关构建选项）
 - 等待调试器（构建出的 Player 启动后挂起，等待调试器附加后再继续）

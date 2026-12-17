@@ -15,7 +15,11 @@ namespace ScriptableFlow.EditorUtils {
             serializedObject.Update();
             DrawDefaultInspector();
             serializedObject.ApplyModifiedProperties();
+            DrawRunSection();
+            }
 
+            /// <summary>Run / Open Generated File buttons and last-run readout (reused by derived editors).</summary>
+            protected void DrawRunSection() {
             var process = target as ScriptableFlowBase;
             if (process == null) return;
 
