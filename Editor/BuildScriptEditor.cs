@@ -24,6 +24,12 @@ namespace ScriptableFlow.EditorUtils {
             var scenes = serializedObject.FindProperty("Scenes");
             EditorGUILayout.PropertyField(scenes, true);
 
+            // 条目有效性警告（与执行前快速失败共用 ValidateScenes 规则）
+            var problems = BuildScript.ValidateScenes(((BuildScript)target).Scenes);
+            if (problems.Length > 0) {
+                EditorGUILayout.HelpBox("Invalid scene entries:\n- " + string.Join("\n- ", problems), MessageType.Warning);
+            }
+
             if (GUILayout.Button("Add Scene...", EditorStyles.miniButton)) {
                 var picked = EditorUtility.OpenFilePanel("Select Scene", StartDirectory(scenes), "unity");
                 if (string.IsNullOrEmpty(picked)) return;

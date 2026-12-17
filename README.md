@@ -60,6 +60,7 @@ UnityScriptableFlow 内置的构建流程（BuildScript）增强了 Unity 构建
 
 - 构建输出目录（`BuildResultPath`）
 - 加入的场景（列表下方 "Add Scene..." 按钮弹出文件选择器选取场景，自动转为项目相对路径追加；项目外场景拒绝并警告）
+- 场景列表校验：执行前快速失败并一次性列出全部无效条目（空项 / 文件不存在 / 非 .unity / 项目外路径 / 重复），Inspector 同步显示警告，`ValidateScenes` 静态方法供 Agent 预检
 - 打包平台（Windows 64 / Windows / Android 等）
 - Development 构建开关（对应 Debug/Release 类型与调试相关构建选项）
 - 等待调试器（构建出的 Player 启动后挂起，等待调试器附加后再继续）

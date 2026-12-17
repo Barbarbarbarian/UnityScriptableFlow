@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -39,11 +40,60 @@ namespace ScriptableFlow {
 				/// <summary>类型级说明（Agent 经 Describe/ListFlows 读取）。</summary>
 		public override string TypeHint => "调用 BuildPipeline 打包；产物目录自动命名，BuildNum 自增，写 BuildInfo.txt，BuildPath 传给下游";
 
+		/// <summary>
+		/// 校验场景列表，返回全部问题（空数组 = 通过）。规则：至少一个条目、非空、.unity 扩展名、
+		/// 项目相对路径、文件存在、无重复。执行前快速失败与 Inspector 警告共用同一规则。
+		/// </summary>
+		public static string[] ValidateScenes(string[] scenes) {
+			var problems = new List<string>();
+			if (scenes == null || scenes.Length == 0) {
+				problems.Add("no scenes added");
+				return problems.ToArray();
+			}
+
+			var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+			for (int i = 0; i < scenes.Length; i++) {
+				var path = scenes[i];
+				var label = $"#{i + 1}";
+				if (string.IsNullOrEmpty(path)) {
+					problems.Add($"{label}: empty entry");
+					continue;
+				}
+				if (Path.IsPathRooted(path)) {
+					problems.Add($"{label}: use a project-relative path (got '{Trunc(path, 60)}')");
+					continue;
+				}
+				if (!path.EndsWith(".unity", StringComparison.OrdinalIgnoreCase)) {
+					problems.Add($"{label}: not a scene file ({Trunc(path, 60)})");
+					continue;
+				}
+				if (seen.TryGetValue(path, out var first)) {
+					problems.Add($"{label}: duplicate of #{first + 1} ({Trunc(path, 60)})");
+					continue;
+				}
+				seen.Add(path, i);
+				if (!File.Exists(Path.Combine(PathUtils.ProjectRoot, path))) {
+					problems.Add($"{label}: scene file not found ({Trunc(path, 60)})");
+				}
+			}
+			return problems.ToArray();
+		}
+
 		/// <summary>本资产的实际配置值摘要。</summary>
-		public override string ConfigSummary() => $"platform={TargetPlatform}, scenes={Scenes?.Length ?? 0} 个, devBuild={IsDevelopmentBuild}, out={Trunc(BuildResultPath, 60)}";
+		public override string ConfigSummary() {
+			var count = Scenes?.Length ?? 0;
+			var invalid = ValidateScenes(Scenes).Length;
+			return $"platform={TargetPlatform}, scenes={count}" + (invalid > 0 ? $" (⚠{invalid} invalid)" : "") + $", devBuild={IsDevelopmentBuild}, out={Trunc(BuildResultPath, 60)}";
+		}
 
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress,
 			CancellationToken ct) {
+			// 场景列表快速失败：任何无效条目都在触碰 PlayerSettings / 启动构建前拦下
+			var sceneErrors = ValidateScenes(Scenes);
+			if (sceneErrors.Length > 0) {
+				return FlowResult.Fail("invalid scene list:\n- " + string.Join("\n- ", sceneErrors));
+			}
+
 			Debug.Log("Building In Process...");
 			BuildPlayerOptions buildPlayerOptions = new BuildPlayerOptions();
 			buildPlayerOptions.scenes = Scenes;
