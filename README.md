@@ -48,7 +48,7 @@
 
 - 流程系统基于 Unity ScriptableObject
 - 流程作为编辑器资产，可自由在 Assets 目录下移动、复制
-- 每个流程可单独执行。也可配置前处理、后处理流程列表，方便在 Inspector 里组合不同流程
+- 每个流程可单独执行，也可配置前处理、后处理流程列表，方便在 Inspector 里组合不同流程
 - 预置 8 个常用流程（构建、目录复制、复制进构建目录、清理、调试符号清理、压缩、差分包、Shell 命令）与序列容器 `FlowSequence`，完整列表见[内置流程](#内置流程)
 - 流程之间可传递参数、结果。如构建流程可向下游传递是否成功、构建产物目录等信息，被后续的压缩流程使用
 - 用户创建自己的流程
@@ -111,7 +111,9 @@ flowchart LR
     main -->|FlowResult| q1[后处理 ①]
     q1 -->|FlowResult| q2[后处理 ②]
     q2 --> done([完成：记录时间与结果])
-    main -. 任一步失败即中断 .-> abort([返回失败原因，整链停止])
+    p1 -. 失败 .-> abort([返回失败原因，整链停止])
+    main -. 失败 .-> abort
+    q2 -. 失败 .-> abort
 ```
 
 ### FlowSequence（流程序列）
@@ -139,10 +141,10 @@ flowchart LR
 
 ## 快速开始
 
-1. `Create → Scriptable Flow → Custom Build Script` 新建构建资产，配 `BuildResultPath`（构建输出目录）、`Scenes`（场景列表）、`TargetPlatform`（打包平台）
+1. `Create → Scriptable Flow → Custom Build Script` 新建构建资产，配 `BuildResultPath`（构建输出目录）、`TargetPlatform`（打包平台）；`Scenes` 场景列表可手动填路径，或点列表下方的 "Add Scene..." 按钮从文件选择器追加
 2. `PreProcesses` 列表加一个 `CopyFiles`（`Create → Scriptable Flow → Copy Files From Folder`）：把配置目录拷进 `Assets/StreamingAssets`
 3. `PostProcesses` 列表依次放 `DeleteDebugSymbols` → `CompressAndCopy` → `ExecuteShellCmd`
-4. `Tools → Pipeline Runner` previews the whole plan (pre → build → post); click "Run"
+4. `Tools → Pipeline Runner` 预览整条计划（前处理 → 构建 → 后处理），点 "Run" 执行
 
 在 Sandbox 工程里配置完成的实际效果（DemoBuild 资产 + Pipeline Runner 预览）：
 
@@ -166,8 +168,8 @@ flowchart LR
 
 ## 编辑器集成
 
-- **Pipeline Runner**（`Tools/Pipeline Runner`）：列出项目里所有可作为根的流程资产（BuildScript / FlowSequence），递归展开成带缩进的执行计划预览（循环引用检测），一键执行
-- **Inspector**: a "Run" button plus last-run time/result below every flow asset; flows implementing `GetGeneratedFilePath()` also get "Open Generated File" (HTML opens in browser, others are located in Explorer)
+- **Pipeline Runner**（`Tools/Pipeline Runner`）：列出项目里所有可作为根的流程资产（BuildScript / FlowSequence），递归展开成按前处理 / 本体 / 后处理分段的执行计划预览；检测到循环引用时标记并禁用执行，一键运行
+- **Inspector**：任何流程资产面板下方有 "Run" 按钮和上次执行时间/结果；实现了 `GetGeneratedFilePath()` 的流程额外显示 "Open Generated File" 按钮（HTML 用浏览器打开，其他在资源管理器中定位选中）
 - **双击执行**：Project 面板双击流程资产 → 确认框 → 直接执行
 - `[FolderPath]` / `[FilePath]` 字段带 `...` 浏览按钮（默认存项目相对路径）、`[ShowIf]` 条件显示
 - 流水线跑完 Windows 任务栏闪烁提醒
@@ -275,7 +277,7 @@ flowchart LR
     manB --> zip
 ```
 
-Pipeline Runner shows three full execution plans (each expanded per its own config); run each with "Run", or double-click the build asset directly.
+Pipeline Runner 会列出三条完整的执行计划（各自按配置展开），逐条点 "Run" 执行，或直接双击对应的构建资产。
 
 ## 已知限制
 
