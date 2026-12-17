@@ -40,7 +40,7 @@ namespace ScriptableFlow {
                 sb.Append(f.Name).Append('=');
                 var v = f.GetValue(this);
                 if (v == null || (v is UnityEngine.Object uo && !uo)) { sb.Append("null"); continue; }
-                if (v is System.Collections.ICollection col) { sb.Append($"[{col.Count} 项]"); continue; }
+                if (v is System.Collections.ICollection col) { sb.Append($"[{col.Count} items]"); continue; }
                 sb.Append(Trunc(v.ToString(), 60));
             }
             return sb.ToString();
@@ -90,7 +90,7 @@ namespace ScriptableFlow {
                 // 前 32 层的 ExecuteInternal 都是真实执行的——循环里的构建/压缩会反复真跑）
                 var cycle = FindCyclePath(this);
                 if (cycle != null) {
-                    var fail = FlowResult.Fail($"检测到循环引用，已阻止执行：{cycle}");
+                    var fail = FlowResult.Fail($"cycle detected, execution blocked: {cycle}");
                     Debug.LogError($"[{Name}] {fail.ErrorMessage}");
                     SaveLastResult(fail);
                     return fail;
@@ -100,8 +100,8 @@ namespace ScriptableFlow {
             if (++_recursionDepth > MaxRecursionDepth) {
                 // 配对递减，保持计数器平衡；祖先帧的 finally 会继续减回 0
                 _recursionDepth--;
-                Debug.LogError($"[{Name}] 递归深度超限（{MaxRecursionDepth}），检测到可能的流程循环，已中止。");
-                var overflow = FlowResult.Fail("流程循环（递归深度超限）");
+                Debug.LogError($"[{Name}] Recursion depth limit ({MaxRecursionDepth}) exceeded - possible flow cycle detected, aborting.");
+                var overflow = FlowResult.Fail("flow cycle (recursion depth limit exceeded)");
                 SaveLastResult(overflow);
                 return overflow;
             }
@@ -165,9 +165,9 @@ namespace ScriptableFlow {
                 return result;
             }
             catch (OperationCanceledException) {
-                Debug.LogWarning($"[{Name}] 用户取消了操作。");
-                SaveLastResult(FlowResult.Fail("已取消"));
-                return FlowResult.Fail("已取消");
+                Debug.LogWarning($"[{Name}] Cancelled by user.");
+                SaveLastResult(FlowResult.Fail("Cancelled"));
+                return FlowResult.Fail("Cancelled");
             }
             catch (Exception e) {
                 Debug.LogError($"[{Name}] 异常：{e.Message}\n{e.StackTrace}");
@@ -240,7 +240,7 @@ namespace ScriptableFlow {
 
         private void SaveLastResult(FlowResult result) {
             _lastRunTime = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
-            _lastResult = result.Success ? "成功" : $"失败：{result.ErrorMessage}";
+            _lastResult = result.Success ? "Success" : $"Failed: {result.ErrorMessage}";
             UnityEditor.EditorUtility.SetDirty(this);
         }
 

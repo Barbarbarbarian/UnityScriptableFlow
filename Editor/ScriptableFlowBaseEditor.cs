@@ -24,16 +24,16 @@ namespace ScriptableFlow.EditorUtils {
             // ── 执行 / 打开生成文件 ──
             string generatedPath = process.GetGeneratedFilePath();
             if (string.IsNullOrEmpty(generatedPath)) {
-                if (GUILayout.Button("执行", GUILayout.Height(30))) {
+                if (GUILayout.Button("Run", GUILayout.Height(30))) {
                     process.Execute();
                 }
             }
             else {
                 EditorGUILayout.BeginHorizontal();
-                if (GUILayout.Button("执行", GUILayout.Height(30))) {
+                if (GUILayout.Button("Run", GUILayout.Height(30))) {
                     process.Execute();
                 }
-                if (GUILayout.Button("打开生成文件", GUILayout.Height(30))) {
+                if (GUILayout.Button("Open Generated File", GUILayout.Height(30))) {
                     OpenGeneratedFile(generatedPath);
                 }
                 EditorGUILayout.EndHorizontal();
@@ -50,10 +50,10 @@ namespace ScriptableFlow.EditorUtils {
 
             if (!string.IsNullOrEmpty(runTime) || !string.IsNullOrEmpty(result)) {
                 EditorGUILayout.Space();
-                EditorGUILayout.LabelField("上次执行", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("Last Run", EditorStyles.boldLabel);
                 GUI.enabled = false;
-                EditorGUILayout.LabelField("执行时间", runTime);
-                EditorGUILayout.LabelField("执行结果", result);
+                EditorGUILayout.LabelField("Time", runTime);
+                EditorGUILayout.LabelField("Result", result);
                 GUI.enabled = true;
             }
         }
@@ -70,7 +70,7 @@ namespace ScriptableFlow.EditorUtils {
             }
 
             if (!File.Exists(absolute)) {
-                Debug.LogWarning($"[DevProcess] 产物文件尚不存在（先执行一次）: {absolute}");
+                Debug.LogWarning($"[DevProcess] Generated file does not exist yet (run once first): {absolute}");
                 return;
             }
 

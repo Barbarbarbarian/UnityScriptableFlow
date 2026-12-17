@@ -14,9 +14,9 @@ namespace ScriptableFlow.EditorUtils {
 
             // 确认对话框，防止误触
             if (EditorUtility.DisplayDialog(
-                "执行 Process",
-                $"确定要执行「{obj.Name}」吗？",
-                "执行", "取消")) {
+                "Run Flow",
+                $"Run flow '{obj.Name}'?",
+                "Run", "Cancel")) {
                 obj.Execute();
             }
             return true; // 已处理，Unity 不再打开 Inspector

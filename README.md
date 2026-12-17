@@ -141,7 +141,7 @@ flowchart LR
 1. `Create → Scriptable Flow → Custom Build Script` 新建构建资产，配 `BuildResultPath`（构建输出目录）、`Scenes`（场景列表）、`TargetPlatform`（打包平台）
 2. `PreProcesses` 列表加一个 `CopyFiles`（`Create → Scriptable Flow → Copy Files From Folder`）：把配置目录拷进 `Assets/StreamingAssets`
 3. `PostProcesses` 列表依次放 `DeleteDebugSymbols` → `CompressAndCopy` → `ExecuteShellCmd`
-4. `Tools → Pipeline Runner` 预览整条执行计划（前处理 → 构建 → 后处理），点"▶ 执行"
+4. `Tools → Pipeline Runner` previews the whole plan (pre → build → post); click "Run"
 
 在 Sandbox 工程里配置完成的实际效果（DemoBuild 资产 + Pipeline Runner 预览）：
 
@@ -166,7 +166,7 @@ flowchart LR
 ## 编辑器集成
 
 - **Pipeline Runner**（`Tools/Pipeline Runner`）：列出项目里所有可作为根的流程资产（BuildScript / FlowSequence），递归展开成带缩进的执行计划预览（循环引用检测），一键执行
-- **Inspector**：任何流程资产面板下方有"执行"按钮和上次执行时间/结果；实现了 `GetGeneratedFilePath()` 的流程额外显示"打开生成文件"（HTML 用浏览器，其他在资源管理器中定位选中）
+- **Inspector**: a "Run" button plus last-run time/result below every flow asset; flows implementing `GetGeneratedFilePath()` also get "Open Generated File" (HTML opens in browser, others are located in Explorer)
 - **双击执行**：Project 面板双击流程资产 → 确认框 → 直接执行
 - `[FolderPath]` / `[FilePath]` 字段带 `...` 浏览按钮（默认存项目相对路径）、`[ShowIf]` 条件显示
 - 流水线跑完 Windows 任务栏闪烁提醒
@@ -274,7 +274,7 @@ flowchart LR
     manB --> zip
 ```
 
-打开 Pipeline Runner 能看到三条完整的执行计划（前处理 → 构建 → 后处理按各自配置展开），逐条"▶ 执行"，或直接双击对应的构建资产。
+Pipeline Runner shows three full execution plans (each expanded per its own config); run each with "Run", or double-click the build asset directly.
 
 ## 已知限制
 

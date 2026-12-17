@@ -63,7 +63,7 @@ namespace ScriptableFlow.EditorUtils {
             var visiting = new HashSet<ScriptableFlowBase>();
             try {
                 ExpandStep(plan.Steps, root, "self", visiting, 0,
-                    name => { if (plan.CycleError == null) plan.CycleError = $"循环引用：{name}"; });
+                    name => { if (plan.CycleError == null) plan.CycleError = $"Cycle detected: {name}"; });
             }
             catch (System.Exception e) {
                 plan.Error = e.Message;
@@ -75,7 +75,7 @@ namespace ScriptableFlow.EditorUtils {
             if (process == null) return;
 
             if (!visiting.Add(process)) {
-                steps.Add(new PlanStep { Label = $"⚠ 循环引用：{process.Name}（已展开过，跳过）", Indent = indent, Kind = kind });
+                steps.Add(new PlanStep { Label = $"⚠ Cycle detected: {process.Name} (already expanded, skipped)", Indent = indent, Kind = kind });
                 // 预览继续（跳过重入），但标记为不可执行——由 Execute 的入口预检兜底
                 cycle?.Invoke(process.Name);
                 return;
@@ -118,7 +118,7 @@ namespace ScriptableFlow.EditorUtils {
             EditorGUILayout.LabelField("Pipeline Runner", EditorStyles.boldLabel);
 
             if (_plans.Count == 0) {
-                EditorGUILayout.HelpBox("项目中未找到 Process 资产（BuildScript、FlowSequence 等）。\n右键 Project → Create → Tools → 创建。", MessageType.Info);
+                EditorGUILayout.HelpBox("No flow assets found in the project (BuildScript, FlowSequence, ...).\nRight-click in Project → Create → Scriptable Flow to create one.", MessageType.Info);
                 return;
             }
 
@@ -141,11 +141,11 @@ namespace ScriptableFlow.EditorUtils {
                 EditorGUILayout.LabelField(path, EditorStyles.miniLabel);
 
                 if (!string.IsNullOrEmpty(plan.Error)) {
-                    EditorGUILayout.HelpBox($"展开失败：{plan.Error}", MessageType.Error);
+                    EditorGUILayout.HelpBox($"Expansion failed: {plan.Error}", MessageType.Error);
                 } else if (!string.IsNullOrEmpty(plan.CycleError)) {
-                    EditorGUILayout.HelpBox($"{plan.CycleError}——已禁止执行（点击执行也会被入口预检拦下，零副作用）", MessageType.Warning);
+                    EditorGUILayout.HelpBox($"{plan.CycleError} - execution disabled (the entry pre-check would block it with zero side effects)", MessageType.Warning);
                 } else if (plan.Steps.Count == 0) {
-                    EditorGUILayout.LabelField("（无步骤）", EditorStyles.miniLabel);
+                    EditorGUILayout.LabelField("(no steps)", EditorStyles.miniLabel);
                 } else {
                     EditorGUI.indentLevel++;
                     // 阶段分隔（仅前处理/后处理存在时插入，单段流程不加噪音）
@@ -165,7 +165,7 @@ namespace ScriptableFlow.EditorUtils {
                         if (isInternal) {
                             EditorGUILayout.LabelField($"{indent}{step.Label}", EditorStyles.miniLabel);
                         } else {
-                            EditorGUILayout.LabelField($"{indent}▶ {step.Label}", EditorStyles.miniLabel);
+                            EditorGUILayout.LabelField($"{indent}{step.Label}", EditorStyles.miniLabel);
                         }
                     }
                     EditorGUI.indentLevel--;
@@ -174,13 +174,13 @@ namespace ScriptableFlow.EditorUtils {
                 EditorGUILayout.BeginHorizontal();
                 {
                     GUI.enabled = !EditorApplication.isCompiling && string.IsNullOrEmpty(plan.Error) && string.IsNullOrEmpty(plan.CycleError);
-                    if (GUILayout.Button("▶ 执行", GUILayout.Width(100), GUILayout.Height(24))) {
+                    if (GUILayout.Button("Run", GUILayout.Width(80), GUILayout.Height(24))) {
                         ExecutePlan(plan, path);
                         GUIUtility.ExitGUI();
                     }
                     GUI.enabled = true;
 
-                    if (GUILayout.Button("打开", GUILayout.Width(60))) {
+                    if (GUILayout.Button("Open", GUILayout.Width(60))) {
                         Selection.activeObject = plan.Root;
                     }
                 }
@@ -198,7 +198,7 @@ namespace ScriptableFlow.EditorUtils {
 
         /// <summary>阶段分隔行：暗色小字，深浅色主题均可读。</summary>
         private static void DrawSectionHeader(string section) {
-            var name = section == "pre" ? "前处理" : section == "post" ? "后处理" : "本体";
+            var name = section == "pre" ? "Pre-processing" : section == "post" ? "Post-processing" : "Flow";
             var old = GUI.contentColor;
             GUI.contentColor = new Color(0.65f, 0.65f, 0.65f);
             EditorGUILayout.LabelField($"── {name} ──", EditorStyles.miniLabel);
@@ -206,16 +206,16 @@ namespace ScriptableFlow.EditorUtils {
         }
 
         private static void ExecutePlan(Plan plan, string path) {
-            EditorUtility.DisplayProgressBar(plan.Root.Name, "执行中…", 0.5f);
+            EditorUtility.DisplayProgressBar(plan.Root.Name, "Executing...", 0.5f);
             var result = plan.Root.Execute();
             EditorUtility.ClearProgressBar();
 
             if (result.Success) {
-                Debug.Log($"[PipelineRunner] 「{plan.Root.Name}」执行成功。");
-                EditorUtility.DisplayDialog("执行完成", $"「{plan.Root.Name}」执行成功。", "确定");
+                Debug.Log($"[PipelineRunner] '{plan.Root.Name}' succeeded.");
+                EditorUtility.DisplayDialog("Execution finished", $"'{plan.Root.Name}' succeeded.", "OK");
             } else {
-                Debug.LogError($"[PipelineRunner] 「{plan.Root.Name}」执行失败：{result.ErrorMessage}");
-                EditorUtility.DisplayDialog("执行失败", $"「{plan.Root.Name}」\n{result.ErrorMessage}", "确定");
+                Debug.LogError($"[PipelineRunner] '{plan.Root.Name}' failed: {result.ErrorMessage}");
+                EditorUtility.DisplayDialog("Execution failed", $"'{plan.Root.Name}'\n{result.ErrorMessage}", "OK");
             }
         }
     }

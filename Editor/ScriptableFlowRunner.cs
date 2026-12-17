@@ -111,7 +111,7 @@ namespace ScriptableFlow {
         /// <exception cref="ArgumentOutOfRangeException">maxDepth 为负。</exception>
         public static List<StepInfo> Describe(string assetPath, int maxDepth = DefaultMaxDepth) {
             if (maxDepth < 0)
-                throw new ArgumentOutOfRangeException(nameof(maxDepth), "maxDepth 必须 >= 0");
+                throw new ArgumentOutOfRangeException(nameof(maxDepth), "maxDepth must be >= 0");
             var (flow, error) = LoadFlow(assetPath);
             if (flow == null) throw new ArgumentException(error, nameof(assetPath));
 
@@ -132,7 +132,7 @@ namespace ScriptableFlow {
                     Kind = "cycle",
                     Name = node.Name,
                     TypeName = node.GetType().Name,
-                    Description = "⚠ 循环引用：已展开过，跳过（执行会被入口预检阻止）",
+                    Description = "Cycle detected: already expanded, skipped (execution is blocked by the entry pre-check)",
                 });
                 return;
             }
@@ -176,7 +176,7 @@ namespace ScriptableFlow {
                 AssetPath = node != null ? AssetDatabase.GetAssetPath(node) : null,
                 Name = node?.Name,
                 TypeName = node?.GetType().Name,
-                Description = $"已到 maxDepth={maxDepth} 展开边界，子链未展开（不影响执行；加大 maxDepth 可看全）",
+                Description = $"maxDepth={maxDepth} reached - sub-chain not expanded (does not affect execution; increase maxDepth to see more)",
             });
         }
 
@@ -188,8 +188,8 @@ namespace ScriptableFlow {
             var (flow, error) = LoadFlow(assetPath);
             if (flow == null) return FlowResult.Fail(error);
             var cycle = ScriptableFlowBase.FindCyclePath(flow);
-            if (cycle != null) return FlowResult.Fail($"检测到循环引用，已阻止执行：{cycle}");
-            if (!BeginRun()) return FlowResult.Fail("另一个 Runner 执行正在进行中（不允许并发）");
+            if (cycle != null) return FlowResult.Fail($"cycle detected, execution blocked: {cycle}");
+            if (!BeginRun()) return FlowResult.Fail("another Runner execution is already in progress (concurrent runs are not allowed)");
 
             var prevHeadless = Headless;
             Headless = true;
@@ -216,11 +216,11 @@ namespace ScriptableFlow {
             if (flow == null) throw new ArgumentException(error, nameof(assetPath));
             var cycle = ScriptableFlowBase.FindCyclePath(flow);
             if (cycle != null)
-                throw new InvalidOperationException($"检测到循环引用，已阻止执行：{cycle}");
+                throw new InvalidOperationException($"cycle detected, execution blocked: {cycle}");
             if (EditorApplication.isCompiling)
-                throw new InvalidOperationException("Unity 正在编译脚本，编译完成后再派发");
+                throw new InvalidOperationException("Unity is compiling scripts - dispatch after compilation finishes");
             if (!BeginRun())
-                throw new InvalidOperationException("另一个 Runner 执行正在进行中（不允许并发）");
+                throw new InvalidOperationException("another Runner execution is already in progress (concurrent runs are not allowed)");
 
             var jobId = "flow_" + Guid.NewGuid().ToString("N").Substring(0, 8);
             var prevHeadless = Headless;

@@ -9,53 +9,51 @@ using UnityEngine;
 
 namespace ScriptableFlow {
 	/// <summary>
-	/// 删除 Unity 打包后产生的调试符号文件夹工具
+	/// Removes Unity-generated debug symbol folders from a build output.
 	/// </summary>
 	[CreateAssetMenu(fileName = "DeleteDebugSymbols", menuName = "Scriptable Flow/Delete Debug Symbols", order = 1)]
 	public class DeleteDebugSymbols : ScriptableFlowBase {
 		/// <summary>
-		/// 调试符号文件夹匹配规则。不含 / 的模式匹配任意层级的目录名；
-		/// 含 / 的模式（如 Foo_Data/il2cpp_data）对构建目录下的相对路径整体匹配（类 gitignore）。
-		/// ⚠ 勿添加 il2cpp_data 类模式：其中的 global-metadata.dat 是运行时必需文件，删除会导致玩家启动即崩。
+		/// Matching rules for debug symbol folders. Patterns without / match folder names at any depth;
+		/// patterns containing / match against the relative path under the build directory (gitignore-like).
+		/// ⚠ Do NOT add il2cpp_data-style patterns: global-metadata.dat inside is required at runtime - deleting it breaks the player at startup.
 		/// </summary>
 		public List<DirectoryPattern> DebugSymbolPatterns = new List<DirectoryPattern> {
 			new DirectoryPattern {
 				Pattern = "*_BackUpThisFolder_ButDontShipItWithYourGame",
-				Description = "Unity IL2CPP 调试符号备份文件夹"
+				Description = "Unity IL2CPP debug symbols backup folder"
 			},
 			new DirectoryPattern {
 				Pattern = "*_BurstDebugInformation_DoNotShip",
-				Description = "Burst 调试符号文件夹"
+				Description = "Burst debug symbols folder"
 			},
 			new DirectoryPattern {
 				Pattern = "Symbols",
-				Description = "符号文件夹（IL2CPP GameAssembly 的 PDB）"
+				Description = "Symbols folder (IL2CPP GameAssembly PDBs)"
 			}
 		};
 
-		/// <summary>
-		/// 是否启用详细日志输出
-		/// </summary>
+		/// <summary>Verbose logging.</summary>
 		public bool VerboseLogging = true;
 
 		/// <summary>
-		/// 是否在删除前逐目录确认。默认关闭：流水线定位是无人值守编排，模态框会卡住自动化。
+		/// Confirm per folder before deleting. Off by default: modal dialogs stall unattended pipelines.
 		/// </summary>
 		public bool RequireConfirmation = false;
 
 				/// <summary>类型级说明（Agent 经 Describe/ListFlows 读取）。</summary>
-		public override string TypeHint => "按 gitignore 式模式删除调试符号目录（IL2CPP 备份、Burst、Symbols），不碰运行时必需文件";
+		public override string TypeHint => "Deletes debug symbol folders by gitignore-like patterns (IL2CPP backup, Burst, Symbols); never touches runtime-required files";
 
 		/// <summary>本资产的实际配置值摘要。</summary>
-		public override string ConfigSummary() => $"{DebugSymbolPatterns.Count} 个模式 (confirm={RequireConfirmation}, verbose={VerboseLogging})";
+		public override string ConfigSummary() => $"{DebugSymbolPatterns.Count} patterns (confirm={RequireConfirmation}, verbose={VerboseLogging})";
 
 		protected override FlowResult ExecuteInternal(FlowResult input, IProgress<float> progress, CancellationToken ct) {
 			if (!input.Data.TryGetValue(FlowResultKeys.BuildPath, out string buildPath) || string.IsNullOrEmpty(buildPath)) {
-				return FlowResult.Fail("构建路径参数 'BuildPath' 未找到");
+				return FlowResult.Fail("required upstream argument 'BuildPath' not found");
 			}
 
 			if (!Directory.Exists(buildPath)) {
-				return FlowResult.Fail($"构建路径不存在: {buildPath}");
+				return FlowResult.Fail($"build path does not exist: {buildPath}");
 			}
 
 			try {
@@ -78,10 +76,10 @@ namespace ScriptableFlow {
 
 							// 可选的确认步骤（无人值守流水线中应保持关闭；Runner Headless 驱动时强制跳过）
 							if (!ScriptableFlowRunner.Headless && RequireConfirmation && !EditorUtility.DisplayDialog(
-								"确认删除",
-								$"确定要删除调试符号文件夹吗？\n\n路径: {dir}\n描述: {pattern.Description}",
-								"确定",
-								"取消")) {
+								"Confirm Deletion",
+								$"Delete debug symbol folder?\n\nPath: {dir}\nDescription: {pattern.Description}",
+								"OK",
+								"Cancel")) {
 								continue;
 							}
 
@@ -115,7 +113,7 @@ namespace ScriptableFlow {
 				return input;
 			}
 			catch (Exception ex) {
-				return FlowResult.Fail($"清理调试符号时发生异常: {ex.Message}");
+				return FlowResult.Fail($"exception while cleaning debug symbols: {ex.Message}");
 			}
 		}
 
@@ -168,33 +166,33 @@ namespace ScriptableFlow {
 			/// <summary>
 			/// 目录名或相对路径匹配模式（支持通配符 * 和 ?）
 			/// </summary>
-			[Tooltip("目录名或相对路径匹配模式，支持通配符 * 和 ?；含 / 时按相对路径整体匹配")]
+			[Tooltip("Folder name or relative path pattern (supports * and ?). Patterns containing / match against the relative path under the build directory.")]
 			public string Pattern;
 
 			/// <summary>
 			/// 模式描述
 			/// </summary>
-			[Tooltip("此模式的用途描述")]
+			[Tooltip("What this pattern is for")]
 			public string Description;
 		}
 
 		/// <summary>
 		/// 添加新的调试符号模式
 		/// </summary>
-		[ContextMenu("添加常见调试符号模式")]
+		[ContextMenu("Add Common Debug Symbol Patterns")]
 		private void AddCommonPatterns() {
 			var commonPatterns = new[] {
 				new DirectoryPattern {
 					Pattern = "*_BackUpThisFolder_ButDontShipItWithYourGame",
-					Description = "Unity IL2CPP 调试符号备份文件夹"
+					Description = "Unity IL2CPP debug symbols backup folder"
 				},
 				new DirectoryPattern {
 					Pattern = "*_BurstDebugInformation_DoNotShip",
-					Description = "Burst 调试符号文件夹"
+					Description = "Burst debug symbols folder"
 				},
 				new DirectoryPattern {
 					Pattern = "Logs",
-					Description = "日志文件夹"
+					Description = "Logs folder"
 				}
 			};
 
@@ -210,7 +208,7 @@ namespace ScriptableFlow {
 		/// <summary>
 		/// 清空所有模式
 		/// </summary>
-		[ContextMenu("清空所有模式")]
+		[ContextMenu("Clear All Patterns")]
 		private void ClearPatterns() {
 			DebugSymbolPatterns.Clear();
 			Debug.Log("已清空所有模式");
