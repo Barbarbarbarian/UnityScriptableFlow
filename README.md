@@ -146,7 +146,7 @@ flowchart LR
 
 在 Sandbox 工程里配置完成的实际效果（DemoBuild 资产 + Pipeline Runner 预览）：
 
-![DemoBuild 资产：构建配置与前/后处理列表](Documentation~/images/quickstart-inspector.png)
+![DemoBuild 资产：构建配置、前/后处理列表与 Add Scene 场景选择按钮](Documentation~/images/buildscript-inspector.png)
 
 ![Pipeline Runner 预览的执行计划：前处理 → 构建 → 后处理](Documentation~/images/pipeline-runner-preview.png)
 
