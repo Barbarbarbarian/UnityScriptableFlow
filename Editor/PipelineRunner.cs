@@ -24,6 +24,8 @@ namespace ScriptableFlow.EditorUtils {
             public ScriptableFlowBase Process;
             public string Label;
             public int Indent;
+            /// <summary>步骤阶段："self" / "pre" / "child" / "post"（与 Describe 的 Kind 同构，child 归入本体段渲染）。</summary>
+            public string Kind;
         }
 
         [MenuItem("Tools/Pipeline Runner")]
@@ -60,7 +62,7 @@ namespace ScriptableFlow.EditorUtils {
             var plan = new Plan { Root = root };
             var visiting = new HashSet<ScriptableFlowBase>();
             try {
-                ExpandStep(plan.Steps, root, visiting, 0,
+                ExpandStep(plan.Steps, root, "self", visiting, 0,
                     name => { if (plan.CycleError == null) plan.CycleError = $"循环引用：{name}"; });
             }
             catch (System.Exception e) {
@@ -69,11 +71,11 @@ namespace ScriptableFlow.EditorUtils {
             return plan;
         }
 
-        private static void ExpandStep(List<PlanStep> steps, ScriptableFlowBase process, HashSet<ScriptableFlowBase> visiting, int indent, Action<string> cycle = null) {
+        private static void ExpandStep(List<PlanStep> steps, ScriptableFlowBase process, string kind, HashSet<ScriptableFlowBase> visiting, int indent, Action<string> cycle = null) {
             if (process == null) return;
 
             if (!visiting.Add(process)) {
-                steps.Add(new PlanStep { Label = $"⚠ 循环引用：{process.Name}（已展开过，跳过）", Indent = indent });
+                steps.Add(new PlanStep { Label = $"⚠ 循环引用：{process.Name}（已展开过，跳过）", Indent = indent, Kind = kind });
                 // 预览继续（跳过重入），但标记为不可执行——由 Execute 的入口预检兜底
                 cycle?.Invoke(process.Name);
                 return;
@@ -82,24 +84,24 @@ namespace ScriptableFlow.EditorUtils {
             // Pre
             if (process.PreProcesses != null) {
                 foreach (var pre in process.PreProcesses) {
-                    ExpandStep(steps, pre, visiting, indent + 1, cycle);
+                    ExpandStep(steps, pre, "pre", visiting, indent + 1, cycle);
                 }
             }
 
             // 自身
-            steps.Add(new PlanStep { Process = process, Label = process.Name, Indent = indent });
+            steps.Add(new PlanStep { Process = process, Label = process.Name, Indent = indent, Kind = kind });
 
             // FlowSequence 展开子流程
             if (process is FlowSequence seq && seq.Processes != null) {
                 foreach (var child in seq.Processes) {
-                    ExpandStep(steps, child, visiting, indent + 1, cycle);
+                    ExpandStep(steps, child, "child", visiting, indent + 1, cycle);
                 }
             }
 
             // Post
             if (process.PostProcesses != null) {
                 foreach (var post in process.PostProcesses) {
-                    ExpandStep(steps, post, visiting, indent + 1, cycle);
+                    ExpandStep(steps, post, "post", visiting, indent + 1, cycle);
                 }
             }
 
@@ -143,9 +145,20 @@ namespace ScriptableFlow.EditorUtils {
                     EditorGUILayout.LabelField("（无步骤）", EditorStyles.miniLabel);
                 } else {
                     EditorGUI.indentLevel++;
+                    // 阶段分隔（仅前处理/后处理存在时插入，单段流程不加噪音）
+                    bool multiSection = false;
+                    foreach (var s0 in plan.Steps) {
+                        if (s0.Kind == "pre" || s0.Kind == "post") { multiSection = true; break; }
+                    }
+                    string currentSection = null;
                     foreach (var step in plan.Steps) {
                         var indent = new string(' ', step.Indent * 2);
                         var isInternal = step.Process == null; // label-only step
+                        var section = SectionOf(step.Kind);
+                        if (multiSection && section != currentSection) {
+                            DrawSectionHeader(section);
+                            currentSection = section;
+                        }
                         if (isInternal) {
                             EditorGUILayout.LabelField($"{indent}{step.Label}", EditorStyles.miniLabel);
                         } else {
@@ -171,6 +184,22 @@ namespace ScriptableFlow.EditorUtils {
                 EditorGUILayout.EndHorizontal();
             }
             EditorGUILayout.EndVertical();
+        }
+
+        /// <summary>Kind 归段：pre → 前处理，post → 后处理，self/child/未知 → 本体。</summary>
+        private static string SectionOf(string kind) {
+            if (kind == "pre") return "pre";
+            if (kind == "post") return "post";
+            return "self";
+        }
+
+        /// <summary>阶段分隔行：暗色小字，深浅色主题均可读。</summary>
+        private static void DrawSectionHeader(string section) {
+            var name = section == "pre" ? "前处理" : section == "post" ? "后处理" : "本体";
+            var old = GUI.contentColor;
+            GUI.contentColor = new Color(0.65f, 0.65f, 0.65f);
+            EditorGUILayout.LabelField($"── {name} ──", EditorStyles.miniLabel);
+            GUI.contentColor = old;
         }
 
         private static void ExecutePlan(Plan plan, string path) {
