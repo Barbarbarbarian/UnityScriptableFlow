@@ -81,10 +81,13 @@ namespace ScriptableFlow.EditorUtils {
                 return;
             }
 
+            // 根流程的直接前/后处理项与本体平级（不加缩进）；嵌套链（它们自己的前/后处理）再缩进一级
+            var childIndent = kind == "self" ? indent : indent + 1;
+
             // Pre
             if (process.PreProcesses != null) {
                 foreach (var pre in process.PreProcesses) {
-                    ExpandStep(steps, pre, "pre", visiting, indent + 1, cycle);
+                    ExpandStep(steps, pre, "pre", visiting, childIndent, cycle);
                 }
             }
 
@@ -101,7 +104,7 @@ namespace ScriptableFlow.EditorUtils {
             // Post
             if (process.PostProcesses != null) {
                 foreach (var post in process.PostProcesses) {
-                    ExpandStep(steps, post, "post", visiting, indent + 1, cycle);
+                    ExpandStep(steps, post, "post", visiting, childIndent, cycle);
                 }
             }
 
