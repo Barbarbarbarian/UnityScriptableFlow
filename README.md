@@ -148,7 +148,7 @@ flowchart LR
 
 ![DemoBuild 资产：构建配置与前/后处理列表](Documentation~/images/quickstart-inspector.png)
 
-![Pipeline Runner 预览的执行计划：前处理 → 构建 → 后处理](Documentation~/images/quickstart-pipeline-runner.png)
+![Pipeline Runner 预览的执行计划：前处理 → 构建 → 后处理](Documentation~/images/pipeline-runner-preview.png)
 
 ## 内置流程
 
