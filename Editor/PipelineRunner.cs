@@ -174,15 +174,22 @@ namespace ScriptableFlow.EditorUtils {
                 EditorGUILayout.BeginHorizontal();
                 {
                     GUI.enabled = !EditorApplication.isCompiling && string.IsNullOrEmpty(plan.Error) && string.IsNullOrEmpty(plan.CycleError);
-                    if (GUILayout.Button("Run", GUILayout.Width(80), GUILayout.Height(24))) {
-                        ExecutePlan(plan, path);
-                        GUIUtility.ExitGUI();
-                    }
-                    GUI.enabled = true;
+                    // 两键同尺寸；用颜色区分主次：Run 绿色主操作，Open 中性次操作
+                var oldBackground = GUI.backgroundColor;
+                GUI.backgroundColor = new Color(0.62f, 0.92f, 0.62f);
+                if (GUILayout.Button("Run", GUILayout.Width(80), GUILayout.Height(24))) {
+                    GUI.backgroundColor = oldBackground;
+                    ExecutePlan(plan, path);
+                    GUIUtility.ExitGUI();
+                }
+                GUI.backgroundColor = new Color(0.82f, 0.82f, 0.82f);
+                GUI.enabled = true;
 
-                    if (GUILayout.Button("Open", GUILayout.Width(60))) {
-                        Selection.activeObject = plan.Root;
-                    }
+                if (GUILayout.Button("Open", GUILayout.Width(80), GUILayout.Height(24))) {
+                    GUI.backgroundColor = oldBackground;
+                    Selection.activeObject = plan.Root;
+                }
+                GUI.backgroundColor = oldBackground;
                 }
                 EditorGUILayout.EndHorizontal();
             }
